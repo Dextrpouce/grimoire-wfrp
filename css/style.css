@@ -648,3 +648,7 @@ label.chip:has(input:checked) { background: var(--blood); color: #fbe9d3; border
 
 .g-log.pending { opacity: .7; }
 .g-wait .btn { margin-left: 6px; }
+
+/* ESSAI : personnage à terre (0 Blessure) : image couchée, colonne du milieu élargie */
+.body-map.down-fig { grid-template-columns: minmax(0, 1fr) 170px minmax(0, 1fr); }
+.body-map.down-fig .fig { width: 170px; align-self: end; }

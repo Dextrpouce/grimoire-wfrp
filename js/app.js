@@ -357,8 +357,22 @@ function figureKey(c) {
   const n = R.norm(c.career?.name);
   return Object.keys(CAREER_FIGURES).find((k) => CAREER_FIGURES[k].includes(n)) || null;
 }
+// ESSAI (branche locale) : l'illustration suit l'état de santé, en 4 étapes
+const STAGED_FIGURES = ['charlatan', 'chasseur', 'sorcier', 'marin'];
+const STAGE_LABELS = ['', 'Légèrement blessé', 'Blessé', 'Très blessé', 'À terre'];
+function woundStage(c) {
+  const max = R.maxWounds(c) || 1;
+  const cur = Math.min(c.health.wounds ?? max, max);
+  if (cur <= 0) return 4;
+  const r = cur / max;
+  return r > 0.5 ? 1 : r > 0.25 ? 2 : 3;
+}
 function figure(c) {
   const key = figureKey(c);
+  if (key && STAGED_FIGURES.includes(key)) {
+    const st = woundStage(c);
+    return `<img class="fig career stage-${st}" src="img/carrieres/${key}-${st}.webp" alt="${esc(c.career.name)} : ${STAGE_LABELS[st]}" title="${STAGE_LABELS[st]}">`;
+  }
   return key
     ? `<img class="fig career" src="img/carrieres/${key}.webp" alt="${esc(c.career.name)}" loading="lazy">`
     : '<img class="fig" src="img/armure.webp" alt="" loading="lazy">';
@@ -482,7 +496,7 @@ function viewSante(c) {
     <div class="stack">
       <section class="card">
         <h2>Points d'armure</h2>
-        <div class="body-map ${figureKey(c) === 'sorcier' ? 'wide-fig' : ''}">
+        <div class="body-map ${woundStage(c) === 4 && STAGED_FIGURES.includes(figureKey(c)) ? 'down-fig' : figureKey(c) === 'sorcier' && !STAGED_FIGURES.includes('sorcier') ? 'wide-fig' : ''}">
           ${loc('tete')}${figure(c)}${loc('brasG')}
           ${loc('brasD')}${loc('corps')}
           ${loc('jambeD')}${loc('jambeG')}
