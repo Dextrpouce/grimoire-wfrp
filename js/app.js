@@ -357,7 +357,7 @@ function figureKey(c) {
   const n = R.norm(c.career?.name);
   return Object.keys(CAREER_FIGURES).find((k) => CAREER_FIGURES[k].includes(n)) || null;
 }
-// ESSAI (branche locale) : l'illustration suit l'état de santé, en 4 étapes
+// L'illustration suit l'état de santé, en 4 étapes
 const STAGED_FIGURES = ['charlatan', 'chasseur', 'sorcier', 'marin'];
 const STAGE_LABELS = ['', 'Légèrement blessé', 'Blessé', 'Très blessé', 'À terre'];
 function woundStage(c) {
