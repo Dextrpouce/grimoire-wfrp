@@ -40,7 +40,7 @@ Tu n'as rien à faire tourner chez toi. Les limites gratuites de Firebase (50 00
 ## Étape 2 — Activer la sauvegarde en ligne (Firebase, ~10 min)
 
 1. Va sur <https://console.firebase.google.com> avec ton compte Google. Clique **Créer un projet**, nomme-le (ex. `grimoire-wfrp`). Tu peux désactiver Google Analytics.
-2. **Connexion Google** : menu de gauche **Créer** > **Authentication** > **Commencer** > onglet **Méthode de connexion** > **Google** > **Activer** > **Enregistrer**.
+2. **Connexion Google** : menu de gauche **Créer** > **Authentication** > **Commencer** > onglet **Méthode de connexion** > **Google** > **Activer** > **Enregistrer**. Pour permettre aussi la création de compte par e-mail : **Ajouter un fournisseur** > **Adresse e-mail/Mot de passe** > **Activer** > **Enregistrer**.
 3. **Autoriser ton site** : toujours dans Authentication, onglet **Paramètres** > **Domaines autorisés** > **Ajouter un domaine** : `TON-PSEUDO.github.io`.
 4. **Base de données** : **Créer** > **Firestore Database** > **Créer une base de données**. Choisis un emplacement en Europe (ex. `europe-west`), puis le **mode production**.
 5. Onglet **Règles** de Firestore. Remplace tout par ce bloc, puis clique **Publier**. Ces règles garantissent que toi seul peux lire et modifier tes personnages.
@@ -76,7 +76,7 @@ Tu n'as rien à faire tourner chez toi. Les limites gratuites de Firebase (50 00
 
 6. **Récupérer la configuration** : roue dentée ⚙ > **Paramètres du projet** > en bas, « Vos applications » > icône **`</>`** (Web). Donne un nom, ne coche pas Hosting, puis **Enregistrer l'application**. Copie le bloc `const firebaseConfig = { ... }`.
 7. Colle-le dans l'appli (déjà fait pour ce projet : voir `js/config.js`) :
-   - **Simple** : dans l'appli, menu **⋮** > « Configuration Firebase » > colle le bloc > **Se connecter avec Google**. C'est à refaire une fois sur chaque appareil.
+   - **Simple** : dans l'appli, menu **⋮** > « Configuration Firebase » > colle le bloc > **Se connecter / créer un compte**. C'est à refaire une fois sur chaque appareil.
    - **Définitif** : sur GitHub, ouvre `js/config.js`, clique le crayon ✏ et remplis les valeurs. Plus besoin de rien coller sur tes appareils.
 
 > Ces valeurs (apiKey, etc.) ne sont **pas des secrets** : elles servent juste à identifier ton projet. Ce sont les règles de l'étape 5 qui protègent tes données.
@@ -86,7 +86,7 @@ Tu n'as rien à faire tourner chez toi. Les limites gratuites de Firebase (50 00
 1. Ouvre `https://TON-PSEUDO.github.io/grimoire-wfrp/` dans **Chrome**.
 2. Menu **⋮** de Chrome > **Installer l'application** (ou « Ajouter à l'écran d'accueil »).
 3. L'icône (écusson rouge et marteau doré) apparaît sur ton écran d'accueil. L'appli s'ouvre en plein écran, comme une appli normale.
-4. Touche le **nuage** en haut, puis connecte-toi avec Google. Tu restes connecté ensuite.
+4. Touche le **nuage** en haut, puis connecte-toi avec Google, ou crée un compte avec ton e-mail et un mot de passe (pratique sans compte Google, sur iPad…). Tu restes connecté ensuite.
 
 Fais pareil sur la tablette : tes personnages s'y retrouvent automatiquement.
 

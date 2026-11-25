@@ -1,5 +1,6 @@
 import * as R from './rules.js';
 import { store } from './store.js';
+import * as cloud from './cloud.js';
 import { group, uid as gid, toSC, fmtMoney } from './group.js';
 
 // ================= Utilitaires =================
@@ -116,6 +117,74 @@ const cancel = { label: 'Annuler', cls: 'ghost' };
 function confirmDialog(title, text, okLabel, onOk) {
   openDialog({ title, body: `<p>${text}</p>`, actions: [cancel, { label: okLabel, primary: true, onClick: onOk }] });
 }
+
+// ================= Connexion : compte Google ou e-mail + mot de passe (sans compte Google, iPad…) =================
+const authErr = (e) => ({
+  'auth/invalid-credential': 'E-mail ou mot de passe incorrect',
+  'auth/wrong-password': 'E-mail ou mot de passe incorrect',
+  'auth/user-not-found': 'Aucun compte avec cet e-mail',
+  'auth/invalid-email': 'Adresse e-mail invalide',
+  'auth/missing-email': 'E-mail manquant',
+  'auth/missing-password': 'Mot de passe manquant',
+  'auth/email-already-in-use': 'Un compte existe déjà avec cet e-mail : connecte-toi',
+  'auth/weak-password': 'Mot de passe trop court (6 caractères minimum)',
+  'auth/too-many-requests': 'Trop d’essais : réessaie dans quelques minutes',
+  'auth/network-request-failed': 'Pas de connexion internet',
+  'auth/operation-not-allowed': 'Connexion par e-mail non activée dans Firebase (voir README)',
+  'auth/popup-blocked': 'Fenêtre Google bloquée par le navigateur',
+  'auth/popup-closed-by-user': 'Fenêtre Google fermée',
+  'auth/cancelled-popup-request': 'Fenêtre Google fermée',
+  'auth/unauthorized-domain': 'Domaine non autorisé dans Firebase (voir README)',
+}[e?.code] || e?.message || 'Erreur de connexion');
+
+function loginDialog() {
+  return new Promise((resolve, reject) => {
+    let mode = 'login', done = false;
+    const st = { email: '', pw: '', name: '' };
+    const draw = (msg = '') => {
+      const isNew = mode === 'new';
+      dlg.innerHTML = `<form class="card"><h2>${isNew ? 'Créer un compte' : 'Connexion'}</h2>
+        <p class="small muted">Le compte sert à retrouver tes personnages sur tous tes appareils et à rejoindre un groupe.</p>
+        ${isNew ? '' : `<button type="button" class="btn" id="lg-google" style="width:100%;justify-content:center">Continuer avec Google</button>
+        <p class="small muted" style="text-align:center;margin:12px 0 4px">ou avec ton e-mail (iCloud, Gmail, Outlook…)</p>`}
+        ${isNew ? `<div class="field"><label>Pseudo (affiché aux autres joueurs)</label><input id="lg-name" autocomplete="nickname" value="${esc(st.name)}"></div>` : ''}
+        <div class="field"><label>E-mail</label><input id="lg-email" type="email" autocomplete="email" autocapitalize="off" value="${esc(st.email)}"></div>
+        <div class="field"><label>Mot de passe${isNew ? ' (6 caractères minimum)' : ''}</label><input id="lg-pw" type="password" autocomplete="${isNew ? 'new-password' : 'current-password'}" value="${esc(st.pw)}"></div>
+        ${msg ? `<p class="small" style="color:var(--blood)">${esc(msg)}</p>` : ''}
+        <p class="small" style="margin-bottom:0">${isNew
+          ? '<a href="#" id="lg-mode">J’ai déjà un compte</a>'
+          : '<a href="#" id="lg-mode">Créer un compte</a> · <a href="#" id="lg-reset">Mot de passe oublié</a>'}</p>
+        <div class="dlg-actions"><button type="button" class="btn ghost" id="lg-cancel">Annuler</button><button type="submit" class="btn" id="lg-ok">${isNew ? 'Créer le compte' : 'Se connecter'}</button></div></form>`;
+      const $ = (id) => dlg.querySelector('#' + id);
+      const keep = () => { st.email = $('lg-email').value; st.pw = $('lg-pw').value; if ($('lg-name')) st.name = $('lg-name').value; };
+      const busy = (on) => dlg.querySelectorAll('button, input').forEach((el) => { if (el.id !== 'lg-cancel') el.disabled = on; });
+      const run = async (fn) => {
+        keep(); busy(true);
+        try { await fn(); done = true; dlg.close(); resolve(); } catch (e) { busy(false); draw(authErr(e)); }
+      };
+      dlg.querySelector('form').onsubmit = (e) => {
+        e.preventDefault();
+        run(() => (isNew ? cloud.signUpEmail(st.email, st.pw, st.name) : cloud.signInEmail(st.email, st.pw)));
+      };
+      $('lg-cancel').onclick = () => dlg.close();
+      if ($('lg-google')) $('lg-google').onclick = () => run(() => cloud.signInGoogle());
+      $('lg-mode').onclick = (e) => { e.preventDefault(); keep(); mode = isNew ? 'login' : 'new'; draw(); };
+      if ($('lg-reset')) $('lg-reset').onclick = async (e) => {
+        e.preventDefault(); keep();
+        if (!st.email.trim()) return draw('Saisis d’abord ton e-mail');
+        try { await cloud.resetPassword(st.email); toast('E-mail de réinitialisation envoyé (vérifie aussi les spams)'); }
+        catch (err) { draw(authErr(err)); }
+      };
+      (isNew ? $('lg-name') : $('lg-email')).focus();
+    };
+    draw();
+    if (!dlg.open) dlg.showModal();
+    dlg.addEventListener('close', () => {
+      if (!done) reject(Object.assign(new Error('Connexion annulée'), { code: 'auth/popup-closed-by-user' }));
+    }, { once: true });
+  });
+}
+cloud.setLoginUI(loginDialog);
 
 // ================= Talents de carrière =================
 // État d'un talent de la carrière pour ce personnage (pris, maximum, coût, échelon futur)
@@ -2104,7 +2173,7 @@ const A = {
           <div class="field" style="margin-top:8px"><textarea name="fbconfig" placeholder="Colle ici le bloc firebaseConfig = { apiKey: ..., projectId: ... } (voir README)" style="font-family:monospace;font-size:13px">${m.firebase ? esc(JSON.stringify(m.firebase, null, 2)) : ''}</textarea></div>
         </details>
         <div class="row">
-          <button type="button" class="btn small" data-m="connect">${store.userEmail ? 'Synchroniser maintenant' : 'Se connecter avec Google'}</button>
+          <button type="button" class="btn small" data-m="connect">${store.userEmail ? 'Synchroniser maintenant' : 'Se connecter / créer un compte'}</button>
           ${store.userEmail ? '<button type="button" class="btn ghost small" data-m="disconnect">Se déconnecter</button>' : ''}
         </div>
         <h3>Sauvegarde</h3>

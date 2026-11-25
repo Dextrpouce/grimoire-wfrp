@@ -37,11 +37,36 @@ export function onUserChange(fn) {
   if (auth) fb.onAuthStateChanged(auth, fn);
 }
 
-// Doit suivre un geste de l'utilisateur (ouvre la fenêtre Google)
+// L'interface fournit une fenêtre de connexion (Google, ou e-mail + mot de passe) qui se résout
+// une fois connecté et échoue avec le code « auth/popup-closed-by-user » si on la ferme.
+let loginUI = null;
+export const setLoginUI = (fn) => { loginUI = fn; };
+
+// Doit suivre un geste de l'utilisateur
 export async function signIn() {
+  if (loginUI) return loginUI();
+  return signInGoogle();
+}
+
+export async function signInGoogle() {
   const provider = new fb.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   await fb.signInWithPopup(auth, provider);
+}
+
+export async function signInEmail(email, password) {
+  await fb.signInWithEmailAndPassword(auth, email.trim(), password);
+}
+
+// Le pseudo devient le nom affiché aux autres membres du groupe
+export async function signUpEmail(email, password, name) {
+  const cred = await fb.createUserWithEmailAndPassword(auth, email.trim(), password);
+  if (name && name.trim()) await fb.updateProfile(cred.user, { displayName: name.trim() });
+}
+
+export async function resetPassword(email) {
+  auth.languageCode = 'fr';
+  await fb.sendPasswordResetEmail(auth, email.trim());
 }
 
 export async function signOut() {
