@@ -1,9 +1,10 @@
 // Service worker : garde l'appli en cache pour qu'elle fonctionne sans internet.
-const VERSION = 'v69';
+const VERSION = 'v70';
 const CACHE = `grimoire-${VERSION}`;
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'js/app.js', 'js/rules.js', 'js/store.js', 'js/cloud.js', 'js/config.js', 'js/group.js',
+  'js/journal-ops.js', 'js/media.js', 'js/sketch.js',
   'icons/favicon-64.png', 'icons/icon-192.png', 'icons/icon-512.png', 'img/chaos.webp', 'img/sigmar.webp', 'img/armure.webp',
   'img/carrieres/chasseur.webp', 'img/carrieres/marin.webp', 'img/carrieres/charlatan.webp', 'img/carrieres/sorcier.webp',
   // Illustrations selon les Blessures (4 étapes par carrière), pour qu'elles marchent hors connexion

@@ -1,6 +1,9 @@
 import * as R from './rules.js';
 import { store } from './store.js';
 import * as cloud from './cloud.js';
+import * as media from './media.js';
+import * as SK from './sketch.js';
+import { applyJournalOp } from './journal-ops.js';
 import { group, uid as gid, toSC, fmtMoney } from './group.js';
 
 // ================= Utilitaires =================
@@ -20,6 +23,11 @@ const ICONS = {
   cloud: '<path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9.5 4.3 4.3 0 0 0 7 18z"/>',
   dots: '<circle cx="12" cy="5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="19" r="1.3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  history: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 4v4h4"/><path d="M12 7.5V12l3 2"/>',
+  eraser: '<path d="M8 20h12"/><path d="M4.5 15.5l9-9a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L11 19H8z"/><path d="M9 11l5 5"/>',
+  expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  scroll: '<path d="M7 4h11a2 2 0 0 1 2 2v1h-3"/><path d="M17 7v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1h10v1a2 2 0 0 0 2 2"/><path d="M7 4a2 2 0 0 0-2 2v11"/><path d="M9 9h5M9 12h5"/>',
   undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   check: '<path d="M5 12l5 5L20 7"/>',
@@ -69,7 +77,7 @@ const MODES = {
 
 const TABS = [
   ['fiche', 'Fiche', 'sheet'], ['sante', 'Combat', 'sword'], ['magie', 'Magie', 'wand'], ['sac', 'Sac', 'bag'],
-  ['prog', 'Progrès', 'up'], ['carnet', 'Carnet', 'book'], ['groupe', 'Groupe', 'users'], ['biblio', 'Biblio', 'library'],
+  ['prog', 'Progrès', 'up'], ['carnet', 'Carnet', 'book'], ['journal', 'Journal', 'scroll'], ['groupe', 'Groupe', 'users'], ['biblio', 'Biblio', 'library'],
 ];
 
 // ================= Champs de formulaire =================
@@ -98,8 +106,8 @@ function setPath(obj, path, value) {
 }
 
 // ================= Dialogues =================
-function openDialog({ title, body, actions = [], onOpen }) {
-  dlg.innerHTML = `<form class="card" autocomplete="off"><h2>${esc(title)}</h2>${body}<div class="dlg-actions">${actions.map((a, i) => a === 'spacer'
+function openDialog({ title, body, actions = [], onOpen, cls = '' }) {
+  dlg.innerHTML = `<form class="card ${cls}" autocomplete="off"><h2>${esc(title)}</h2>${body}<div class="dlg-actions">${actions.map((a, i) => a === 'spacer'
     ? '<span class="spacer"></span>'
     : `<button type="${a.primary ? 'submit' : 'button'}" class="btn ${a.cls || ''}" data-i="${i}">${a.label}</button>`).join('')}</div></form>`;
   const form = dlg.querySelector('form');
@@ -317,6 +325,7 @@ function render() {
   </div>`;
   window.scrollTo(0, y);
   if (ui.tab === 'biblio' && ui.libSearch) filterLib(ui.libSearch);
+  if (ui.tab === 'journal') { afterJournal(); if (ui.jSearch) filterJournal(); } else { sketchCtl = null; stopSketchWatch(); }
 }
 
 function topbar(c) {
@@ -1118,9 +1127,9 @@ function viewGroupe() {
         <div class="add-row"><button class="btn ghost small" data-act="gQuest" data-id="">${icon('plus')} Objet de quête</button></div>
       </section>
       <section class="card">
-        <h2>Journal</h2>
+        <h2>Historique des modifications</h2>
         ${s.log.slice(0, 12).map(logRow).join('') || '<div class="empty">Rien pour l\'instant.</div>'}
-        ${s.log.length > 12 ? `<div class="add-row"><button class="btn ghost small" data-act="gLog">Tout le journal (${s.log.length})</button></div>` : ''}
+        ${s.log.length > 12 ? `<div class="add-row"><button class="btn ghost small" data-act="gLog">Tout l’historique (${s.log.length})</button></div>` : ''}
       </section>
       <section class="card">
         <h2>${esc(g.name || 'Groupe')}</h2>
@@ -1315,18 +1324,801 @@ const GROUP_ACTIONS = {
   gLog() {
     const log = group.state.log;
     openDialog({
-      title: 'Journal du groupe',
+      title: 'Historique du groupe',
       body: `<div class="g-logall">${log.map(logRow).join('')}</div>`,
       actions: [{ label: 'Fermer', cls: 'ghost', primary: true }],
     });
   },
 };
 
-const VIEWS = { fiche: viewFiche, sante: viewSante, sac: viewSac, prog: viewProg, carnet: viewCarnet, magie: viewMagie, groupe: viewGroupe, biblio: viewBiblio };
+// ================= Journal de campagne (repris du journal partagé de Dragonbane) =================
+// Une page par session (résumé, PNJ, lieux, butin, pistes, croquis au stylet), registre des PNJ et des lieux,
+// carte de la campagne avec épingles. Deux sources, même code : le journal personnel (dans la fiche) ou celui
+// du groupe partagé (tout le monde le lit et le complète). Toute modification est une opération (journal-ops.js) :
+// appliquée à la fiche, ou envoyée au groupe comme la caisse (avec son auteur, en file d'attente hors ligne).
+// Jeu sans réseau : tout s'enregistre sur l'appareil et part au retour du réseau ; un texte modifié par deux
+// joueurs pendant ce temps garde les deux versions (rien n'est écrasé). Images et croquis : media.js.
+const closeBtn = { label: 'Fermer', cls: 'ghost' };
+const fmtWhen = (t) => new Date(t).toLocaleString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+const todayISO = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const fmtDay = (iso) => { const d = iso ? new Date(`${iso}T12:00`) : null; return d && !isNaN(d) ? d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : ''; };
+const canCamera = () => matchMedia('(pointer: coarse)').matches;
+// Ouvre l'appareil photo (camera = true) ou la galerie / les fichiers, et rend le fichier choisi
+function chooseImage(camera, onFile) {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'image/*';
+  if (camera) inp.setAttribute('capture', 'environment');
+  inp.onchange = () => { const f = inp.files[0]; if (f) onFile(f); };
+  inp.click();
+}
+const byName = (a, b) => (a.name || '').localeCompare(b.name || '', 'fr');
+
+const jShared = () => !!group.current;
+// Journal personnel : rangé dans la fiche (créé au premier besoin)
+function ensureJournal(c) {
+  c.journal ||= []; c.npcs ||= []; c.lieux ||= []; if (c.map === undefined) c.map = null;
+  c.secret ||= {}; c.secret.s ||= {}; c.secret.n ||= {}; c.secret.l ||= {};
+  return c;
+}
+const J = () => (jShared() ? group.state : ensureJournal(C()));
+// « ✎ Jorunda · 25 nov., 14:02 » : dernier auteur d'un champ (journal partagé)
+const jEd = (o, f) => (jShared() && o?.ed?.[f] ? `<small class="j-ed" title="Dernière modification">✎ ${esc(o.ed[f].by)} · ${fmtWhen(o.ed[f].at)}</small>` : '');
+function jApply(op, rerender = true) {
+  try {
+    if (jShared()) { group.apply({ ...op, by: groupAuthor(), at: Date.now() }, groupAuthor()); if (rerender) render(); }
+    else { applyJournalOp(ensureJournal(C()), op); commit(rerender); }
+    return true;
+  } catch (e) { toast(e.message || 'Modification impossible'); return false; }
+}
+// Toutes les images et croquis du journal (pour la copie sur l'appareil)
+const jMediaIds = (j) => [...j.journal.map((s) => s.sketch), ...j.npcs.map((n) => n.photo), ...j.lieux.map((l) => l.photo)].filter(Boolean);
+
+// ---------- Champs de texte : enregistrés après une pause de frappe, et à la sortie du champ ----------
+const jField = (sid, field, val, attrs = '', area = false) => (area
+  ? `<textarea data-jf="${sid}|${field}" ${attrs}>${esc(val || '')}</textarea>`
+  : `<input data-jf="${sid}|${field}" value="${esc(val || '')}" ${attrs}>`);
+const jKey = (el) => (el?.dataset?.jf ? `jf:${el.dataset.jf}` : el?.dataset?.jt ? `jt:${el.dataset.jt}` : '');
+// Valeur actuelle du champ dans le journal (groupe : dernier état connu + modifications en attente)
+function jRemote(el) {
+  const s = J(); if (!s?.journal) return null;
+  if (el.dataset.jf) { const [sid, f] = el.dataset.jf.split('|'); const x = s.journal.find((y) => y.id === sid); return x ? (x[f] ?? '') : null; }
+  if (el.dataset.jt) { const [sid, tid] = el.dataset.jt.split('|'); const t = s.journal.find((y) => y.id === sid)?.todos?.find((y) => y.id === tid); return t ? (t.t ?? '') : null; }
+  return null;
+}
+// Valeur de départ de ma saisie : envoyée avec la modification. Si un autre joueur a changé le même texte
+// avant qu'elle arrive (hors ligne, elle peut partir des heures plus tard), les deux versions sont gardées.
+const jBase = new Map();
+const jTimers = new Map();
+function jSave(el, now) {
+  clearTimeout(jTimers.get(el)); jTimers.delete(el);
+  const save = () => {
+    const k = jKey(el); const value = el.value;
+    const base = jBase.has(k) ? jBase.get(k) : jRemote(el);
+    if (base === value) return; // rien changé
+    if (el.dataset.jf) { const [sid, field] = el.dataset.jf.split('|'); jApply({ t: 'j:set', sid, field, value, base }, now && ['title', 'date'].includes(field)); }
+    if (el.dataset.jt) { const [sid, tid] = el.dataset.jt.split('|'); jApply({ t: 'j:todoSet', sid, tid, v: { t: value }, base }, false); }
+    jBase.set(k, value);
+  };
+  if (now) save(); else jTimers.set(el, setTimeout(save, 1200));
+}
+// Fiche (PNJ, lieu) enregistrée : seuls les champs que j'ai changés partent, avec leur valeur de départ
+function changedFields(orig, v) {
+  const same = (a, b) => JSON.stringify(a ?? '') === JSON.stringify(b ?? '');
+  const out = {}; const base = {};
+  for (const k of Object.keys(v)) { if (same(v[k], orig[k])) continue; out[k] = v[k]; base[k] = orig[k] ?? ''; }
+  return { v: out, base };
+}
+// Le groupe a changé pendant que j'écris : on met à jour les autres champs du journal, pas le mien
+let renderLater = false;
+function liveJournalUpdate() {
+  const act = document.activeElement;
+  $app.querySelectorAll('[data-jf], [data-jt]').forEach((el) => {
+    if (el === act) return;
+    const v = jRemote(el);
+    if (v !== null && el.value !== v && !jTimers.has(el)) el.value = v;
+  });
+  renderLater = true; // nouveaux éléments (pistes, PNJ…) : redessinés quand je quitte le champ
+}
+let pointerDown = false;
+document.addEventListener('pointerdown', () => { pointerDown = true; }, true);
+document.addEventListener('pointerup', () => { pointerDown = false; }, true);
+document.addEventListener('pointercancel', () => { pointerDown = false; }, true);
+function renderWhenIdle() {
+  setTimeout(() => {
+    if (!renderLater) return;
+    const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+    if (typing || dlg.open || document.querySelector('.sketch.full')) return;
+    if (pointerDown) { renderWhenIdle(); return; } // un clic est en cours : ne pas remplacer le bouton sous le doigt
+    renderLater = false; render();
+  }, 300);
+}
+
+// ---------- Historique du journal ----------
+const JOURNAL_CATS = { session: ['Sessions', '📖'], piste: ['Pistes', '🧭'], pnj: ['PNJ', '🎭'], lieu: ['Lieux', '📍'] };
+function journalCat(e) {
+  if (JOURNAL_CATS[e.cat]) return e.cat;
+  const t = e.text || '';
+  if (/^(Nouveau PNJ|PNJ |💀)/.test(t)) return 'pnj';
+  if (/^(Nouveau lieu|Lieu |Carte de la campagne)/.test(t)) return 'lieu';
+  if (/^Piste/.test(t)) return 'piste';
+  if (/^(Session|Journal versé)/.test(t)) return 'session';
+  return null;
+}
+function journalHistory(filter = 'all') {
+  let f = filter; let limit = 100;
+  const draw = () => {
+    const all = group.state.log.map((e) => ({ e, cat: journalCat(e) })).filter((x) => x.cat);
+    const present = new Set(all.map((x) => x.cat));
+    const chips = [['all', 'Tout'], ...Object.entries(JOURNAL_CATS).filter(([k]) => present.has(k)).map(([k, [l, i]]) => [k, `${i} ${l}`])];
+    const list = all.filter((x) => f === 'all' || x.cat === f);
+    const rows = list.slice(0, limit).map(({ e, cat }) => `<div class="g-log hist-row ${e.pending ? 'pending' : ''}"><span class="small muted">${JOURNAL_CATS[cat][1]} ${fmtWhen(e.date)} · ${esc(e.who)}${e.pending ? ' · ⏳ en attente' : ''}</span><span>${esc(e.text)}</span></div>`).join('')
+      || '<div class="empty">Aucune modification de ce type.</div>';
+    openDialog({
+      title: 'Journal : qui a modifié quoi',
+      body: `<div class="filters">${chips.map(([k, l]) => `<button type="button" class="chip ${f === k ? 'on' : ''}" data-hf="${k}">${l}</button>`).join('')}</div>
+        <p class="small muted">Du plus récent au plus ancien. Les notes secrètes n’y figurent jamais.</p>
+        <div class="hist-list">${rows}</div>
+        ${list.length > limit ? '<div class="add-row"><button type="button" class="btn ghost small" data-hmore>Afficher plus</button></div>' : ''}`,
+      actions: [closeBtn],
+      onOpen: (form) => {
+        form.querySelectorAll('[data-hf]').forEach((b) => { b.onclick = () => { f = b.dataset.hf; limit = 100; dlg.close(); draw(); }; });
+        form.querySelector('[data-hmore]')?.addEventListener('click', () => { limit += 200; dlg.close(); draw(); });
+      },
+    });
+  };
+  draw();
+}
+
+// ---------- PNJ : registre du journal (j.npcs), reliés aux sessions (session.npcIds) ----------
+const NPC_ATT = { ami: ['Allié', 'good'], neutre: ['Neutre', ''], hostile: ['Hostile', 'bad'], inconnu: ['Inconnu', 'muted'] };
+const npcOf = (j, id) => j.npcs.find((n) => n.id === id);
+const npcName = (n) => `${n.dead ? '💀 ' : ''}${esc(n.name)}`;
+const deathLine = (j, n) => { const x = n.deathSid ? j.journal.find((y) => y.id === n.deathSid) : null; return `💀 Mort${x ? ` (session ${x.n})` : ''}${n.deathNote ? ` : ${esc(n.deathNote)}` : ''}`; };
+const npcSessions = (j, id) => j.journal.filter((s) => (s.npcIds || []).includes(id)).sort((a, b) => a.n - b.n);
+const npcPlaces = (j, id) => j.lieux.filter((l) => (l.npcIds || []).includes(id)).sort(byName);
+const npcImg = (n) => (n.photo && media.get(n.photo)?.image) || n.portrait || '';
+const npcFace = (n, cls = '') => (npcImg(n) ? `<span class="npc-face ${cls}" style="background-image:url('${npcImg(n)}')"></span>`
+  : `<span class="npc-face ${cls} initial">${esc((n.name || '?').trim().charAt(0).toUpperCase())}</span>`);
+const PLACE_KINDS = { ville: ['Ville', '🏰'], village: ['Village', '🏘️'], auberge: ['Auberge', '🍺'], donjon: ['Donjon, ruine', '🗝️'], nature: ['Nature', '🌲'], autre: ['Autre', '📍'] };
+const kindIco = (l) => (PLACE_KINDS[l.kind] || PLACE_KINDS.autre)[1];
+const placeOf = (j, id) => j.lieux.find((l) => l.id === id);
+const placeSessions = (j, id) => j.journal.filter((s) => (s.placeIds || []).includes(id)).sort((a, b) => a.n - b.n);
+const placeImg = (l) => (l.photo && media.get(l.photo)?.image) || '';
+const placeChip = (l) => `<button class="chip" data-act="placeOpen" data-id="${l.id}">${kindIco(l)} ${esc(l.name)}</button>`;
+const secretOf = (kind, id) => (jShared() ? ensureJournal(C()).secret[kind][id] || '' : '');
+const sessionChips = (list) => list.map((s) => `<button class="chip" data-act="jGoSession" data-id="${s.id}" title="${esc(s.title || '')}">S${s.n}</button>`).join('');
+
+function npcCards(j) {
+  if (!j.npcs.length) return '<div class="empty">Aucun PNJ pour l’instant. Crée-les ici ou depuis une session (« PNJ rencontrés »).</div>';
+  return `<div class="npc-grid">${[...j.npcs].sort((a, b) => !!a.dead - !!b.dead || byName(a, b)).map((n) => {
+    const [att, cls] = NPC_ATT[n.attitude] || NPC_ATT.inconnu;
+    const seen = npcSessions(j, n.id); const at = npcPlaces(j, n.id); const sec = secretOf('n', n.id);
+    return `<article class="npc-card ${n.dead ? 'dead' : ''}" data-search="${esc(R.norm([n.name, n.role, n.place, n.notes, n.dead ? 'mort' : '', n.deathNote, ...at.map((l) => l.name)].join(' ')))}">
+      <button class="npc-main" data-act="npcOpen" data-id="${n.id}">
+        ${npcFace(n)}
+        <span class="npc-txt"><b>${npcName(n)}</b><small>${esc(n.role || '')}</small></span>
+        ${n.dead ? '<span class="tag npc-att dead">Mort</span>' : `<span class="tag npc-att ${cls}">${att}</span>`}
+      </button>
+      ${n.dead ? `<p class="small npc-death">${deathLine(j, n)}</p>` : ''}
+      ${at.length ? `<div class="npc-seen"><small class="muted">Se trouve à :</small>${at.map(placeChip).join('')}</div>` : ''}
+      ${n.place ? `<p class="small npc-place">📍 ${esc(n.place)}</p>` : ''}
+      ${n.notes ? `<p class="small npc-notes">${esc(n.notes)}</p>` : ''}
+      ${sec ? `<p class="small npc-notes npc-secret">🔒 ${esc(sec)}</p>` : ''}
+      ${jEd(n, 'fiche')}
+      ${seen.length ? `<div class="npc-seen"><small class="muted">Rencontré :</small>${sessionChips(seen)}</div>` : ''}
+    </article>`;
+  }).join('')}</div>`;
+}
+
+// Bloc image d'une fiche (PNJ ou lieu) : vignette, appareil photo, fichier, zoom
+const photoBlock = (img, cls = '') => `<div class="npc-photo-col">
+    <button type="button" class="npc-photo ${cls}" data-npc-photo title="${img ? 'Voir en grand' : 'Ajouter une image'}">${img ? `<img src="${img}" alt="">` : `<span>${icon('plus')}<small>Image</small></span>`}</button>
+    <div class="npc-photo-btns">
+      ${canCamera() ? `<button type="button" class="btn small ghost" data-npc-pick="cam" title="Prendre une photo">${icon('camera')}</button>` : ''}
+      <button type="button" class="btn small ghost" data-npc-pick="file" title="Choisir une image">${icon('plus')}</button>
+    </div>
+  </div>`;
+function mountPhoto(f, img, size) {
+  const pick = (camera) => chooseImage(camera, async (file) => {
+    try {
+      f.dataset.photo = await media.readImage(file, ...size);
+      f.querySelector('[data-npc-photo]').innerHTML = `<img src="${f.dataset.photo}" alt="">`;
+    } catch (e) { toast(e.message || 'Image illisible'); }
+  });
+  f.querySelectorAll('[data-npc-pick]').forEach((b) => { b.onclick = () => pick(b.dataset.npcPick === 'cam'); });
+  const zoom = f.querySelector('.npc-zoom');
+  f.querySelector('[data-npc-photo]').onclick = () => {
+    const src = f.dataset.photo || img;
+    if (!src) { pick(canCamera()); return; }
+    zoom.querySelector('img').src = src; zoom.hidden = false;
+  };
+  zoom.onclick = () => { zoom.hidden = true; };
+}
+// Image choisie : rangée à part (sur l'appareil, puis envoyée au groupe) ; la fiche ne garde que son identifiant
+function savePhoto(f, cur, v) {
+  if (f.noPhoto?.checked) {
+    if (cur.photo) media.remove(cur.photo);
+    v.photo = null; if ('portrait' in cur) v.portrait = '';
+  } else if (f.dataset.photo) {
+    const id = cur.photo || R.uid();
+    media.put({ id, image: f.dataset.photo }).catch(() => toast('Image non enregistrée sur l’appareil (mémoire pleine ?)'));
+    v.photo = id;
+  }
+}
+const secretField = (kind, id) => (jShared() ? `<div class="field full j-secret"><label>🔒 Mes notes secrètes <small>visibles par toi seul, gardées dans ta fiche</small></label><textarea name="secret" rows="2">${esc(id ? secretOf(kind, id) : '')}</textarea></div>` : '');
+function saveSecret(f, kind, id) {
+  if (!f.secret) return;
+  const c = ensureJournal(C()); const t = f.secret.value.trim();
+  if (t) c.secret[kind][id] = t; else delete c.secret[kind][id];
+  c.updatedAt = Date.now(); store.save();
+}
+
+// Fiche d'un PNJ (création si npc est null ; linkTo : session à laquelle le relier)
+function npcDialog(npc, linkTo = null) {
+  const j = J(); const isNew = !npc;
+  const cur = npc ? { ...npc } : { name: '', role: '', place: '', attitude: 'inconnu', notes: '' };
+  const img = npc ? npcImg(npc) : '';
+  const seen = npc ? npcSessions(j, npc.id) : [];
+  const sessions = [...j.journal].sort((a, b) => b.n - a.n);
+  openDialog({
+    title: isNew ? 'Nouveau PNJ' : cur.name,
+    cls: 'npc-dlg',
+    body: `<div class="npc-dlg-top">${photoBlock(img)}
+        <div class="fields">
+          ${F.text('name', 'Nom', cur.name, 'full', 'placeholder="Ex. Maître Ulwar"')}
+          ${F.text('role', 'Rôle, métier', cur.role, 'full', 'placeholder="Ex. Charpentier, bourgmestre…"')}
+        </div>
+      </div>
+      <div class="fields">
+        ${F.select('attitude', 'Attitude envers le groupe', cur.attitude, Object.entries(NPC_ATT).map(([k, [l]]) => [k, l]))}
+        ${F.text('place', j.lieux.length ? 'Où le trouver (précision)' : 'Où le trouver', cur.place, '', 'placeholder="Ex. Atelier près du port"')}
+        ${F.area('notes', jShared() ? 'Notes (partagées avec le groupe)' : 'Notes', cur.notes)}
+        ${secretField('n', npc?.id)}
+      </div>
+      ${j.lieux.length ? `<p class="small"><b>Se trouve à</b> <span class="muted">(lieux du journal)</span></p><div class="place-npcs">${[...j.lieux].sort(byName).map((l) => `<label class="check"><input type="checkbox" name="pl_${l.id}" ${npc && (l.npcIds || []).includes(npc.id) ? 'checked' : ''}><span>${kindIco(l)} ${esc(l.name)}</span></label>`).join('')}</div>` : ''}
+      ${seen.length ? `<p class="small muted">Rencontré : ${seen.map((s) => `Session ${s.n}${s.title ? ` (${esc(s.title)})` : ''}`).join(', ')}</p>` : ''}
+      ${npc ? `<label class="check"><input type="checkbox" name="dead" ${cur.dead ? 'checked' : ''}><span>💀 <b>Mort</b>${jShared() ? ' (annoncé dans l’historique du groupe)' : ''}</span></label>
+      <div class="fields death-fields" ${cur.dead ? '' : 'hidden'}>
+        ${F.text('deathNote', 'Comment, par qui (facultatif)', cur.deathNote || '', '', 'placeholder="Ex. Tué par un mutant au gué"')}
+        ${F.select('deathSid', 'Pendant la session', cur.dead ? cur.deathSid || '' : (ui.jSession || sessions[0]?.id || ''), [['', '—'], ...sessions.map((x) => [x.id, `Session ${x.n}${x.title ? ` — ${x.title}` : ''}`])])}
+      </div>` : ''}
+      ${img ? '<label class="check"><input type="checkbox" name="noPhoto"><span>Retirer l’image</span></label>' : ''}
+      <div class="npc-zoom" hidden><img alt=""><small>Touche pour fermer</small></div>`,
+    actions: [
+      ...(!isNew ? [{ label: icon('trash'), cls: 'ghost', onClick: () => {
+        setTimeout(() => confirmDialog('Supprimer le PNJ', `Supprimer la fiche de ${esc(npc.name)} ? Il sera retiré des sessions où il apparaît.`, 'Supprimer', () => {
+          if (npc.photo) media.remove(npc.photo);
+          jApply({ t: 'j:npcDel', nid: npc.id });
+        }));
+      } }, 'spacer'] : []),
+      cancel,
+      { label: 'Enregistrer', primary: true, onClick: (f) => {
+        const name = f.name.value.trim();
+        if (!name) { toast('Donne un nom au PNJ'); return false; }
+        const v = { name, role: f.role.value.trim(), place: f.place.value.trim(), attitude: f.attitude.value, notes: f.notes.value.trim() };
+        savePhoto(f, cur, v);
+        const nid = npc?.id || R.uid();
+        saveSecret(f, 'n', nid);
+        if (isNew) jApply({ t: 'j:npcAdd', npc: { id: nid, ...v }, sid: linkTo });
+        else { const p = changedFields(cur, v); if (Object.keys(p.v).length) jApply({ t: 'j:npcSet', nid, ...p }); }
+        // Mort : une opération à part, pour l'annoncer dans l'historique
+        if (npc && f.dead) {
+          const d = { dead: f.dead.checked, note: f.dead.checked ? f.deathNote.value.trim() : '', sid: f.dead.checked ? f.deathSid.value : '' };
+          if (d.dead !== !!cur.dead || (d.dead && (d.note !== (cur.deathNote || '') || d.sid !== (cur.deathSid || '')))) {
+            jApply({ t: 'j:npcDeath', nid, ...d });
+            if (d.dead !== !!cur.dead) toast(d.dead ? `💀 ${name} est mort` : `${name} revient à la vie`);
+          }
+        }
+        // Lieux cochés : une opération par changement (même nom déjà connu : le PNJ existant a été repris)
+        const jj = J(); const real = npcOf(jj, nid) || jj.npcs.find((x) => R.norm(x.name) === R.norm(name));
+        if (real) for (const l of jj.lieux) {
+          const box = f[`pl_${l.id}`]; if (!box) continue;
+          if (box.checked !== (l.npcIds || []).includes(real.id)) jApply({ t: 'j:npcPlace', nid: real.id, pid: l.id, on: box.checked });
+        }
+      } },
+    ],
+    onOpen: (f) => {
+      mountPhoto(f, img, [720, 900, 140000]);
+      if (f.dead) f.dead.onchange = () => { f.querySelector('.death-fields').hidden = !f.dead.checked; };
+      if (isNew) f.name.focus();
+    },
+  });
+}
+
+// ---------- Lieux importants : registre du journal (j.lieux), reliés aux sessions et aux PNJ ----------
+function placeCards(j) {
+  if (!j.lieux.length) return '<div class="empty">Aucun lieu pour l’instant. Crée-les ici ou depuis une session (« Lieux visités »).</div>';
+  return `<div class="npc-grid">${[...j.lieux].sort(byName).map((l) => {
+    const [kind] = PLACE_KINDS[l.kind] || PLACE_KINDS.autre;
+    const seen = placeSessions(j, l.id); const img = placeImg(l); const sec = secretOf('l', l.id);
+    const npcs = (l.npcIds || []).map((id) => npcOf(j, id)).filter(Boolean);
+    return `<article class="npc-card place-card ${l.done ? 'done' : ''}" data-search="${esc(R.norm([l.name, kind, l.where, l.notes, ...npcs.map((n) => n.name)].join(' ')))}">${l.done ? '<span class="done-badge">✓ Terminé</span>' : ''}
+      <button class="place-main" data-act="placeOpen" data-id="${l.id}">
+        ${img ? `<span class="place-img" style="background-image:url('${img}')"></span>` : ''}
+        <span class="npc-txt"><b>${kindIco(l)} ${esc(l.name)}</b><small>${esc(kind)}${l.where ? ` · ${esc(l.where)}` : ''}</small></span>
+      </button>
+      ${l.notes ? `<p class="small npc-notes">${esc(l.notes)}</p>` : ''}
+      ${sec ? `<p class="small npc-notes npc-secret">🔒 ${esc(sec)}</p>` : ''}
+      ${jEd(l, 'fiche')}
+      ${j.map ? `<div class="npc-seen">${l.pin ? `<button class="chip" data-act="mapFocus" data-id="${l.id}">🗺️ Voir sur la carte</button><button class="chip" data-act="mapPlaceFor" data-id="${l.id}">📍 Déplacer</button>` : `<button class="chip" data-act="mapPlaceFor" data-id="${l.id}">📍 Placer sur la carte</button>`}</div>` : ''}
+      ${npcs.length ? `<div class="npc-seen"><small class="muted">PNJ sur place :</small>${npcs.map((n) => `<button class="chip" data-act="npcOpen" data-id="${n.id}">${npcName(n)}</button>`).join('')}</div>` : ''}
+      ${seen.length ? `<div class="npc-seen"><small class="muted">Visité :</small>${sessionChips(seen)}</div>` : ''}
+    </article>`;
+  }).join('')}</div>`;
+}
+// Placer un lieu précis : on ouvre la carte, le prochain toucher pose son épingle
+function startPlacing(id) {
+  const l = J().lieux.find((x) => x.id === id); if (!l) return;
+  if (dlg.open) dlg.close();
+  ui.jView = 'carte'; ui.mapPlace = id; render(); window.scrollTo(0, 0);
+  toast(l.pin ? `Touche la carte au nouvel endroit de ${l.name}` : `Touche la carte à l’endroit de ${l.name}`);
+}
+function placeDialog(lieu, linkTo = null) {
+  const j = J(); const isNew = !lieu;
+  const cur = lieu ? { ...lieu } : { name: '', kind: 'village', where: '', notes: '', npcIds: [] };
+  const img = lieu ? placeImg(lieu) : '';
+  const seen = lieu ? placeSessions(j, lieu.id) : [];
+  openDialog({
+    title: isNew ? 'Nouveau lieu' : cur.name,
+    cls: 'npc-dlg',
+    body: `<div class="npc-dlg-top">${photoBlock(img, 'place-photo')}
+        <div class="fields">
+          ${F.text('name', 'Nom', cur.name, 'full', 'placeholder="Ex. Ubersreik"')}
+          ${F.select('kind', 'Type', cur.kind, Object.entries(PLACE_KINDS).map(([k, [l, i]]) => [k, `${i} ${l}`]), 'full')}
+        </div>
+      </div>
+      <div class="fields">
+        ${F.text('where', 'Où, comment y aller', cur.where, 'full', 'placeholder="Ex. Deux jours au nord, après le pont"')}
+        ${F.area('notes', jShared() ? 'Notes (partagées avec le groupe)' : 'Notes', cur.notes)}
+        ${secretField('l', lieu?.id)}
+      </div>
+      ${j.npcs.length ? `<p class="small"><b>PNJ sur place</b></p><div class="place-npcs">${[...j.npcs].sort(byName).map((n) => `<label class="check"><input type="checkbox" name="npc_${n.id}" ${(cur.npcIds || []).includes(n.id) ? 'checked' : ''}><span>${npcName(n)}</span></label>`).join('')}</div>` : ''}
+      <label class="check"><input type="checkbox" name="done" ${lieu?.done ? 'checked' : ''}><span>✓ Lieu terminé : plus rien à y faire (grisé sur la carte)</span></label>
+      ${lieu?.pin ? `<p><button type="button" class="btn small ghost" data-place-pin="${lieu.id}">📍 Déplacer l’épingle sur la carte</button></p><label class="check"><input type="checkbox" name="noPin"><span>Retirer l’épingle de la carte</span></label>` : lieu && j.map ? `<p><button type="button" class="btn small ghost" data-place-pin="${lieu.id}">📍 Placer sur la carte</button></p>` : ''}
+      ${seen.length ? `<p class="small muted">Visité : ${seen.map((s) => `Session ${s.n}${s.title ? ` (${esc(s.title)})` : ''}`).join(', ')}</p>` : ''}
+      ${img ? '<label class="check"><input type="checkbox" name="noPhoto"><span>Retirer l’image</span></label>' : ''}
+      <div class="npc-zoom" hidden><img alt=""><small>Touche pour fermer</small></div>`,
+    actions: [
+      ...(!isNew ? [{ label: icon('trash'), cls: 'ghost', onClick: () => {
+        setTimeout(() => confirmDialog('Supprimer le lieu', `Supprimer la fiche de ${esc(lieu.name)} ? Il sera retiré des sessions où il apparaît.`, 'Supprimer', () => {
+          if (lieu.photo) media.remove(lieu.photo);
+          jApply({ t: 'j:placeDel', pid: lieu.id });
+        }));
+      } }, 'spacer'] : []),
+      cancel,
+      { label: 'Enregistrer', primary: true, onClick: (f) => {
+        const name = f.name.value.trim();
+        if (!name) { toast('Donne un nom au lieu'); return false; }
+        const v = { name, kind: f.kind.value, where: f.where.value.trim(), notes: f.notes.value.trim(), npcIds: j.npcs.filter((n) => f[`npc_${n.id}`]?.checked).map((n) => n.id), done: !!f.done?.checked };
+        savePhoto(f, cur, v);
+        const pid = lieu?.id || R.uid();
+        if (lieu?.pin && f.noPin?.checked) jApply({ t: 'j:pin', pid, pin: null });
+        saveSecret(f, 'l', pid);
+        if (isNew) jApply({ t: 'j:placeAdd', place: { id: pid, ...v }, sid: linkTo });
+        else { const p = changedFields(cur, v); if (Object.keys(p.v).length) jApply({ t: 'j:placeSet', pid, ...p }); }
+      } },
+    ],
+    onOpen: (f) => {
+      f.querySelector('[data-place-pin]')?.addEventListener('click', (e) => startPlacing(e.currentTarget.dataset.placePin));
+      mountPhoto(f, img, [1000, 1000, 180000]); // un plan doit rester lisible
+      if (isNew) f.name.focus();
+    },
+  });
+}
+
+// ---------- Bandeau : partage et état hors ligne ----------
+let offlineInfo = null; // { have, total } images du journal déjà sur l'appareil
+function refreshOfflineInfo(j) {
+  if (!jShared()) return;
+  media.available(jMediaIds(j), j.map?.img).then((r) => {
+    const changed = !offlineInfo || r.have !== offlineInfo.have || r.total !== offlineInfo.total;
+    offlineInfo = r;
+    const el = document.querySelector('.j-offline'); if (el && changed) el.outerHTML = offlineHtml();
+  }).catch(() => {});
+}
+function offlineHtml() {
+  const waiting = group.pending; const out = media.pending();
+  const r = offlineInfo;
+  const all = !r || r.have >= r.total;
+  return `<div class="small j-offline">
+    ${waiting || out ? `<p class="j-wait">⏳ <b>${[waiting ? `${waiting} modification${waiting > 1 ? 's' : ''}` : '', out ? `${out} image${out > 1 ? 's' : ''} ou trait${out > 1 ? 's' : ''} de croquis` : ''].filter(Boolean).join(' et ')}</b> en attente d’envoi : enregistré${waiting + out > 1 ? 's' : ''} sur ton appareil, ${group.online ? 'envoi en cours' : `${waiting + out > 1 ? 'partiront' : 'partira'} ${!navigator.onLine ? 'tout seuls au retour du réseau' : 'dès que tu seras connecté (nuage)'}`}.</p>` : ''}
+    ${r ? `<p>${all ? '✓' : '⚠️'} Hors ligne : ${all ? `tout le journal est sur cet appareil${r.total ? ` (${r.total} image${r.total > 1 ? 's' : ''} et croquis)` : ''}` : `${r.have} image${r.have > 1 ? 's' : ''} sur ${r.total} sur cet appareil`}.
+      ${!all && navigator.onLine ? '<button class="btn small ghost" data-act="jCopyAll">Tout copier sur l’appareil</button>' : ''}</p>` : ''}
+    ${media.error() ? `<p class="bad">${esc(media.error())}</p>` : ''}
+  </div>`;
+}
+function shareInfo(c, j) {
+  if (!jShared()) return '<p class="small muted j-shared">Journal personnel, gardé dans la fiche. Rejoins un groupe (onglet Groupe) pour le partager.</p>';
+  const mine = ensureJournal(c);
+  const n = { s: mine.journal.filter((s) => !j.journal.some((x) => x.id === s.id)).length, f: mine.npcs.filter((x) => !j.npcs.some((y) => y.id === x.id)).length + mine.lieux.filter((x) => !j.lieux.some((y) => y.id === x.id)).length };
+  return `<p class="small j-shared">${icon('users')} Journal partagé avec le groupe « ${esc(group.current.name || '')} » : tout le monde le voit et le complète, même sans réseau.</p>
+    ${offlineHtml()}
+    ${(n.s || n.f) && !(c.jImportHide || []).includes(group.current.id) ? `<p class="small j-import">${icon('upload')}<a href="#" data-act="jImport">Verser mon journal perso</a> <span class="muted">(${n.s} session${n.s > 1 ? 's' : ''}, ${n.f} fiche${n.f > 1 ? 's' : ''})</span><button class="j-import-x" data-act="jImportHide">✕ Ne plus proposer</button></p>` : ''}`;
+}
+
+let sketchCtl = null;   // zone de dessin affichée
+let sketchWatch = null; // suivi en direct du croquis (groupe)
+function stopSketchWatch() { sketchWatch?.(); sketchWatch = null; }
+
+function viewJournal(c) {
+  const j = J(); const list = j.journal;
+  const info = shareInfo(c, j);
+  if (!list.length && !['carte', 'npcs', 'lieux'].includes(ui.jView)) {
+    return `<section class="card journal-empty">
+      <h2>Journal de campagne</h2>
+      ${info}
+      <p>Une page par séance : ce qui s’est passé, les PNJ, les lieux, le butin, les pistes à suivre, et une page de croquis pour dessiner au stylet (plans, cartes, notes griffonnées).</p>
+      <div class="add-row center-row"><button class="btn gold" data-act="jNew">${icon('plus')} Première session</button><button class="btn ghost" data-act="jView" data-v="npcs">PNJ</button><button class="btn ghost" data-act="jView" data-v="lieux">Lieux</button><button class="btn ghost" data-act="jView" data-v="carte">🗺️ Carte</button></div>
+      <p class="small muted">Sur iPad avec l’Apple Pencil, tu peux écrire à la main directement dans les champs : l’iPad transforme l’écriture en texte.</p>
+    </section>`;
+  }
+  const cur = list.find((s) => s.id === (ui.jSession ?? localStorage.getItem('whfrp4.jSession'))) || list[0];
+  if (cur) { ui.jSession = cur.id; localStorage.setItem('whfrp4.jSession', cur.id); }
+  const open = list.flatMap((s) => (s.todos || []).map((t) => ({ s, t }))).filter((x) => !x.t.done);
+  const jTabs = `<div class="filters j-tabs"><button class="chip ${!['npcs', 'lieux', 'carte'].includes(ui.jView) ? 'on' : ''}" data-act="jView" data-v="sessions">Sessions (${list.length})</button><button class="chip ${ui.jView === 'npcs' ? 'on' : ''}" data-act="jView" data-v="npcs">PNJ (${j.npcs.length})</button><button class="chip ${ui.jView === 'lieux' ? 'on' : ''}" data-act="jView" data-v="lieux">Lieux (${j.lieux.length})</button><button class="chip ${ui.jView === 'carte' ? 'on' : ''}" data-act="jView" data-v="carte">🗺️ Carte</button></div>${jShared() ? `<button class="btn ghost small hist-mini" data-act="jHistory">${icon('history')} Qui a modifié quoi</button>` : ''}`;
+  const side = (extra) => `<section class="card j-list"><h2>Journal</h2>${info}${jTabs}${extra}</section>`;
+  if (ui.jView === 'carte') {
+    const placed = j.lieux.filter((l) => l.pin).sort(byName);
+    const free = j.lieux.filter((l) => !l.pin).sort(byName);
+    return `<div class="grid journal">
+      ${side(`${j.map ? `<button class="btn block ${ui.mapPlace ? 'gold' : ''}" data-act="mapPlace">📍 ${typeof ui.mapPlace === 'string' ? `Touche la carte pour ${esc(j.lieux.find((l) => l.id === ui.mapPlace)?.name || 'ce lieu')}… (annuler)` : ui.mapPlace ? 'Touche la carte… (annuler)' : 'Placer un lieu'}</button>` : ''}
+        <div class="add-row"><button class="btn ghost small" data-act="mapUpload">${icon('upload')} ${j.map ? 'Changer l’image de la carte' : 'Choisir l’image de la carte'}</button></div>
+        <p class="small muted">${jShared() ? 'La carte est partagée avec le groupe : chacun peut y placer les lieux du journal.' : 'Carte du journal personnel : l’image reste sur cet appareil.'} Touche une épingle pour ouvrir la fiche du lieu. Glisse pour te déplacer, pince ou molette pour zoomer.</p>
+        ${j.map && free.length ? `<p class="small"><b>Pas encore sur la carte</b> <span class="muted">(touche un lieu, puis la carte)</span></p><div class="map-list">${free.map((l) => `<button class="chip ${ui.mapPlace === l.id ? 'on' : ''}" data-act="mapPlaceFor" data-id="${l.id}">📍 ${esc(l.name)}</button>`).join('')}</div>${placed.length ? '<p class="small"><b>Sur la carte</b></p>' : ''}` : ''}
+        ${placed.length ? `<div class="map-list">${placed.map((l) => `<button class="chip ${l.done ? 'done' : ''}" data-act="mapFocus" data-id="${l.id}">${kindIco(l)} ${esc(l.name)}${l.done ? ' ✓' : ''}</button>`).join('')}</div>` : ''}`)}
+      <section class="card j-map-card">${mapHtml(j)}</section>
+    </div>`;
+  }
+  if (ui.jView === 'lieux' || ui.jView === 'npcs') {
+    const npcs = ui.jView === 'npcs';
+    return `<div class="grid journal">
+      ${side(`<button class="btn block" data-act="${npcs ? 'npcNew' : 'placeNew'}">${icon('plus')} ${npcs ? 'Nouveau PNJ' : 'Nouveau lieu'}</button>
+        <input class="lib-search" id="jSearch" type="search" placeholder="Rechercher ${npcs ? 'un PNJ' : 'un lieu'}…" value="${esc(ui.jSearch || '')}">
+        <p class="small muted">${npcs ? 'Chaque PNJ a sa fiche : rôle, attitude, où le trouver, notes, et les sessions où vous l’avez croisé.' : 'Chaque lieu a sa fiche : type, où il se trouve, notes, image (plan, illustration), les PNJ qu’on y trouve et les sessions où vous y êtes passés.'}</p>`)}
+      <section class="card j-main-npcs"><h2>${npcs ? 'Personnages non joueurs' : 'Lieux importants'}</h2>${npcs ? npcCards(j) : placeCards(j)}<p class="empty j-none" hidden>Rien ne correspond.</p></section>
+    </div>`;
+  }
+  const sid = cur.id;
+  const sessions = list.map((s) => `<button class="j-item ${s === cur ? 'on' : ''}" data-act="jOpen" data-id="${s.id}" data-search="${esc(R.norm([s.title, s.summary, s.npcs, s.places, s.loot, secretOf('s', s.id), ...(s.todos || []).map((t) => t.t), ...(s.npcIds || []).map((id) => npcOf(j, id)?.name), ...(s.placeIds || []).map((id) => placeOf(j, id)?.name)].join(' ')))}">
+      <b>Session ${s.n}</b><span>${esc(s.title || 'Sans titre')}</span><small>${fmtDay(s.date)}${s.sketch ? ' · ✎' : ''}</small>
+    </button>`).join('');
+  return `<div class="grid journal">
+    ${side(`<button class="btn block" data-act="jNew">${icon('plus')} Nouvelle session</button>
+      <input class="lib-search" id="jSearch" type="search" placeholder="Rechercher dans le journal…" value="${esc(ui.jSearch || '')}">
+      <div class="j-items">${sessions}</div>
+      <p class="empty j-none" hidden>Rien ne correspond.</p>`)}
+    <div class="j-main">
+      ${open.length ? `<section class="card j-open">
+        <h2>Pistes en cours</h2>
+        ${open.map(({ s, t }) => `<label class="j-todo"><input type="checkbox" data-act="jTodo" data-sid="${s.id}" data-tid="${t.id}"><span>${esc(t.t)}</span><small>S${s.n}</small></label>`).join('')}
+      </section>` : ''}
+      <section class="card j-page">
+        <div class="j-head">
+          <span class="j-num">Session ${cur.n}</span>
+          ${jField(sid, 'title', cur.title, 'class="j-title" placeholder="Titre de la séance"')}
+          ${jField(sid, 'date', cur.date, 'class="j-date" type="date"')}
+          <button class="icon-btn small" data-act="jDelete" aria-label="Supprimer cette session">${icon('trash')}</button>
+        </div>
+        <div class="j-fields">
+          ${jEd(cur, 'title') ? `<div class="j-ed-row">${jEd(cur, 'title')}</div>` : ''}
+          <div class="field full"><label>Résumé ${jEd(cur, 'summary')}</label>${jField(sid, 'summary', cur.summary, 'rows="6" placeholder="Ce qui s’est passé…"', true)}</div>
+          <div class="field j-npcs"><label>PNJ rencontrés</label>
+            <div class="npc-chips">${(cur.npcIds || []).map((id) => npcOf(j, id)).filter(Boolean).map((n) => `<span class="npc-chip att-${n.attitude || 'inconnu'}">
+                <button data-act="npcOpen" data-id="${n.id}">${npcFace(n, 'mini')}${npcName(n)}</button><button class="x" data-act="jNpcUnlink" data-id="${n.id}" aria-label="Retirer de la session">×</button></span>`).join('')}</div>
+            <form class="quick-add" data-form="jNpc"><input name="n" list="npcNames" autocomplete="off" placeholder="Nom du PNJ (déjà croisé ou nouveau)"><button class="btn small" type="submit">${icon('plus')}</button></form>
+            <datalist id="npcNames">${j.npcs.filter((n) => !(cur.npcIds || []).includes(n.id)).map((n) => `<option value="${esc(n.name)}">`).join('')}</datalist>
+            ${cur.npcs ? `<label class="small muted">Notes</label>${jField(sid, 'npcs', cur.npcs, 'rows="2"', true)}` : ''}
+          </div>
+          <div class="field j-npcs"><label>Lieux visités</label>
+            <div class="npc-chips">${(cur.placeIds || []).map((id) => placeOf(j, id)).filter(Boolean).map((l) => `<span class="npc-chip">
+                <button data-act="placeOpen" data-id="${l.id}">${kindIco(l)} ${esc(l.name)}</button><button class="x" data-act="jPlaceUnlink" data-id="${l.id}" aria-label="Retirer de la session">×</button></span>`).join('')}</div>
+            <form class="quick-add" data-form="jPlace"><input name="n" list="placeNames" autocomplete="off" placeholder="Nom du lieu (déjà connu ou nouveau)"><button class="btn small" type="submit">${icon('plus')}</button></form>
+            <datalist id="placeNames">${j.lieux.filter((l) => !(cur.placeIds || []).includes(l.id)).map((l) => `<option value="${esc(l.name)}">`).join('')}</datalist>
+            ${cur.places ? `<label class="small muted">Notes</label>${jField(sid, 'places', cur.places, 'rows="2"', true)}` : ''}
+          </div>
+          <div class="field full"><label>Butin et récompenses ${jEd(cur, 'loot')}</label>${jField(sid, 'loot', cur.loot, 'rows="3" placeholder="Pièces, objets trouvés, promesses…"', true)}</div>
+          ${jShared() ? `<div class="field full j-secret"><label>🔒 Mes notes secrètes <small>visibles par toi seul, gardées dans ta fiche</small></label>${bind(`secret.s.${sid}`, ensureJournal(c).secret.s[sid] || '', 'area', 'rows="3" placeholder="Ce que tu gardes pour toi : soupçons, plans, secrets de ton personnage…"')}</div>` : ''}
+        </div>
+        <h3>Pistes et choses à faire</h3>
+        ${(cur.todos || []).map((t) => `<div class="j-todo-row ${t.done ? 'done' : ''}">
+            <input type="checkbox" data-act="jTodo" data-sid="${sid}" data-tid="${t.id}" ${t.done ? 'checked' : ''}>
+            <input data-jt="${sid}|${t.id}" value="${esc(t.t)}">
+            <button class="icon-btn small" data-act="jTodoDel" data-tid="${t.id}" aria-label="Supprimer">${icon('trash')}</button>
+          </div>`).join('')}
+        <form class="quick-add" data-form="jTodo"><input name="t" placeholder="Ajouter une piste (ex. Retourner voir Maître Ulwar)"><button class="btn small" type="submit">${icon('plus')}</button></form>
+        <h3>Croquis</h3>
+        ${cur.sketch ? `<div class="sketch" data-sketch="${cur.sketch}">
+            <div class="sk-tools">
+              ${SK.COLORS.map((col, ci) => `<button class="sk-btn sk-col" data-act="skColor" data-c="${ci}" title="${col.name}"><i style="background:${col.css}"></i></button>`).join('')}
+              <button class="sk-btn" data-act="skErase" title="Gomme">${icon('eraser')}</button>
+              <span class="spacer"></span>
+              <button class="sk-btn" data-act="skUndo" title="Annuler mon dernier trait">${icon('undo')}</button>
+              <button class="sk-btn" data-act="skClear" title="Tout effacer">${icon('trash')}</button>
+              <button class="btn small sk-full-btn" data-act="skFull">${icon('expand')}<span class="lbl-open">Plein écran</span><span class="lbl-close">Fermer</span></button>
+            </div>
+            <canvas class="sk-canvas"></canvas>
+            <p class="sk-loading small muted" hidden>Chargement du croquis…</p>
+          </div>
+          <p class="small muted hint">Stylet, doigt ou souris. Avec un stylet, la paume posée sur l’écran ne dessine pas ; la pression épaissit le trait.${jShared() ? ' Les traits des autres joueurs apparaissent en direct quand il y a du réseau ; sans réseau, les tiens partent dès son retour.' : ''}</p>`
+          : `<button class="btn ghost" data-act="jSketch">${icon('edit')} Ajouter une page de croquis</button>`}
+      </section>
+    </div>
+  </div>`;
+}
+
+// ---------- Carte de campagne ----------
+function mapHtml(j) {
+  if (!j.map) return `<div class="empty map-empty"><p>Pas encore de carte.</p><p class="small muted">Choisis une image (JPEG ou PNG) : la carte de votre campagne, celle du livre ou un plan dessiné. Vous y placerez ensuite les lieux du journal.</p><button class="btn" data-act="mapUpload">${icon('upload')} Choisir l’image</button></div>`;
+  const pins = j.lieux.filter((l) => l.pin).map((l) => `<button class="map-pin ${ui.mapFocusId === l.id ? 'focus' : ''} ${l.done ? 'done' : ''}" style="left:${l.pin.x * 100}%;top:${l.pin.y * 100}%" data-pin="${l.id}" title="${esc(l.name)}${l.done ? ' (terminé)' : ''}"><span>${kindIco(l)}</span><small>${esc(l.name)}</small></button>`).join('');
+  return `<div class="jmap ${ui.mapFull ? 'full' : ''} ${ui.mapPlace ? 'placing' : ''}">
+    <div class="jmap-tools"><button class="sk-btn" data-act="mapZoom" data-d="1" title="Zoomer">${icon('plus')}</button><button class="sk-btn" data-act="mapZoom" data-d="-1" title="Dézoomer">−</button><button class="sk-btn" data-act="mapZoom" data-d="0" title="Toute la carte">⤢</button>
+      <span class="spacer"></span>${ui.mapFull ? `<button class="btn small ${ui.mapPlace ? 'gold' : 'ghost'}" data-act="mapPlace">📍</button>` : ''}<button class="btn small" data-act="mapFull">${icon('expand')} ${ui.mapFull ? 'Fermer' : 'Plein écran'}</button></div>
+    <div class="jmap-view"><div class="jmap-inner"><img class="jmap-img" alt="Carte de la campagne" draggable="false"><div class="jmap-pins">${pins}</div></div>
+      <p class="jmap-msg small muted">Chargement de la carte…</p></div>
+  </div>`;
+}
+const mapView = { z: 1, x: 0, y: 0 };
+let mapCtl = null;
+function mountMap() {
+  const wrap = document.querySelector('.jmap'); if (!wrap) return;
+  const j = J(); const view = wrap.querySelector('.jmap-view'); const inner = wrap.querySelector('.jmap-inner'); const img = wrap.querySelector('.jmap-img');
+  const msg = wrap.querySelector('.jmap-msg');
+  const show = (data) => {
+    if (!data) { msg.textContent = jShared() ? (navigator.onLine ? 'Image introuvable : connecte-toi, ou choisis-la à nouveau.' : 'Image pas encore copiée sur cet appareil : elle arrivera au retour du réseau.') : 'Image absente sur cet appareil : choisis-la à nouveau.'; return; }
+    img.src = data; msg.hidden = true;
+  };
+  const now = media.cachedMap(j.map.img);
+  if (now) show(now); else media.loadMap(j.map.img).then(show).catch(() => show(null));
+  // Zoom et déplacement : la carte remplit la largeur ; z de 1 à 8
+  const fit = () => { const vw = view.clientWidth; inner.style.width = `${vw}px`; inner.style.height = `${vw * j.map.h / j.map.w}px`; };
+  const clampView = () => {
+    const vw = view.clientWidth; const vh = view.clientHeight; const w = vw * mapView.z; const h = (vw * j.map.h / j.map.w) * mapView.z;
+    mapView.x = w <= vw ? (vw - w) / 2 : Math.min(0, Math.max(vw - w, mapView.x));
+    mapView.y = h <= vh ? (vh - h) / 2 : Math.min(0, Math.max(vh - h, mapView.y));
+  };
+  const apply = () => { clampView(); inner.style.transform = `translate(${mapView.x}px, ${mapView.y}px) scale(${mapView.z})`; inner.style.setProperty('--inv', 1 / mapView.z); };
+  const zoomAt = (k, cx, cy) => {
+    const z = Math.min(8, Math.max(1, mapView.z * k)); const f = z / mapView.z;
+    mapView.x = cx - (cx - mapView.x) * f; mapView.y = cy - (cy - mapView.y) * f; mapView.z = z; apply();
+  };
+  fit(); apply();
+  mapCtl = { zoom: (d) => { const r = view.getBoundingClientRect(); if (!d) { mapView.z = 1; apply(); } else zoomAt(d > 0 ? 1.5 : 1 / 1.5, r.width / 2, r.height / 2); },
+    focus: (l) => { if (!l?.pin) return; const vw = view.clientWidth; const vh = view.clientHeight; mapView.z = Math.max(mapView.z, 3); mapView.x = vw / 2 - l.pin.x * vw * mapView.z; mapView.y = vh / 2 - l.pin.y * (vw * j.map.h / j.map.w) * mapView.z; apply(); } };
+  if (ui.mapFocusId) { const l = j.lieux.find((x) => x.id === ui.mapFocusId); setTimeout(() => mapCtl?.focus(l)); }
+  view.onwheel = (e) => { e.preventDefault(); const r = view.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX - r.left, e.clientY - r.top); };
+  const pts = new Map(); let start = null; let pinch = null;
+  view.onpointerdown = (e) => {
+    try { view.setPointerCapture(e.pointerId); } catch { /* pointeur déjà relâché */ }
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 1) start = { x: e.clientX, y: e.clientY, vx: mapView.x, vy: mapView.y, target: e.target, moved: false };
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: mapView.z }; if (start) start.moved = true; }
+  };
+  view.onpointermove = (e) => {
+    if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2 && pinch) {
+      const [a, b] = [...pts.values()]; const r = view.getBoundingClientRect();
+      zoomAt((pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d) / mapView.z, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top);
+    } else if (start) {
+      const dx = e.clientX - start.x; const dy = e.clientY - start.y;
+      if (Math.abs(dx) + Math.abs(dy) > 6) start.moved = true;
+      if (start.moved) { mapView.x = start.vx + dx; mapView.y = start.vy + dy; apply(); }
+    }
+  };
+  view.onpointerup = view.onpointercancel = (e) => {
+    pts.delete(e.pointerId);
+    if (pts.size < 2) pinch = null;
+    if (pts.size || !start) return;
+    const s = start; start = null;
+    if (s.moved || e.type === 'pointercancel') return;
+    // Toucher : une épingle ouvre son lieu ; en mode « Placer », la carte reçoit un lieu
+    const pin = s.target.closest?.('[data-pin]');
+    if (pin && !ui.mapPlace) { const l = J().lieux.find((x) => x.id === pin.dataset.pin); if (l) placeDialog(l); return; }
+    if (ui.mapPlace) {
+      const r = inner.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width; const y = (e.clientY - r.top) / r.height;
+      if (x >= 0 && x <= 1 && y >= 0 && y <= 1) {
+        const id = ui.mapPlace;
+        if (typeof id === 'string' && J().lieux.some((l) => l.id === id)) { jApply({ t: 'j:pin', pid: id, pin: { x, y } }); ui.mapPlace = false; render(); }
+        else mapPlaceDialog(x, y);
+      }
+    }
+  };
+}
+// Placer un lieu (existant ou nouveau) à l'endroit touché
+function mapPlaceDialog(x, y) {
+  const j = J();
+  const free = j.lieux.filter((l) => !l.pin).sort(byName);
+  const placed = j.lieux.filter((l) => l.pin).sort(byName);
+  openDialog({
+    title: 'Placer un lieu ici',
+    body: `<div class="fields">
+        ${F.select('pid', 'Lieu', free[0]?.id || '', [['', '— Nouveau lieu —'], ...free.map((l) => [l.id, l.name]), ...placed.map((l) => [l.id, `${l.name} (déplacer ici)`])], 'full')}
+        ${F.text('name', 'Nom du nouveau lieu', '', 'full new-only', 'placeholder="Ex. Le Gué aux Corbeaux"')}
+        ${F.select('kind', 'Type', 'village', Object.entries(PLACE_KINDS).map(([k, [l, i]]) => [k, `${i} ${l}`]), 'new-only')}
+      </div>`,
+    actions: [cancel, { label: '📍 Placer', primary: true, onClick: (f) => {
+      const pin = { x, y };
+      if (f.pid.value) jApply({ t: 'j:pin', pid: f.pid.value, pin });
+      else {
+        const name = f.name.value.trim(); if (!name) { toast('Donne un nom au lieu'); return false; }
+        jApply({ t: 'j:placeAdd', place: { id: R.uid(), name, kind: f.kind.value, where: '', notes: '', npcIds: [], pin } });
+      }
+      ui.mapPlace = false; render();
+    } }],
+    onOpen: (f) => { const sync = () => f.querySelectorAll('.new-only').forEach((el) => { el.style.display = f.pid.value ? 'none' : ''; }); f.pid.onchange = sync; sync(); },
+  });
+}
+
+// Après l'affichage de l'onglet : carte, zone de dessin (et son suivi en direct pour le groupe)
+function afterJournal() {
+  mapCtl = null; if (ui.jView === 'carte') mountMap();
+  stopSketchWatch();
+  refreshOfflineInfo(J());
+  const wrap = document.querySelector('.sketch[data-sketch]');
+  if (!wrap) { sketchCtl = null; return; }
+  const id = wrap.dataset.sketch;
+  const sk = media.get(id);
+  if (!sk) { const p = wrap.querySelector('.sk-loading'); p.hidden = false; p.textContent = navigator.onLine || !jShared() ? 'Chargement du croquis…' : 'Croquis pas encore copié sur cet appareil : il arrivera au retour du réseau.'; sketchCtl = null; return; }
+  sk.strokes ||= [];
+  const prev = sketchCtl;
+  sketchCtl = SK.mountSketch(wrap, sk, (ev) => media.strokes(sk, ev), { undoAny: !jShared() });
+  if (prev) { sketchCtl.setColor(prev.color); sketchCtl.setErase(prev.erase); }
+  syncSketchTools();
+  if (jShared()) sketchWatch = media.watch(id, (m) => sketchCtl?.setStrokes(m.strokes));
+  if (ui.skOpenFull) { ui.skOpenFull = false; A.skFull(); }
+}
+function syncSketchTools() {
+  document.querySelectorAll('.sk-col').forEach((b) => b.classList.toggle('on', !sketchCtl.erase && +b.dataset.c === sketchCtl.color));
+  document.querySelector('[data-act="skErase"]')?.classList.toggle('on', sketchCtl.erase);
+}
+function filterJournal() {
+  const q = R.norm(ui.jSearch || ''); let shown = 0;
+  document.querySelectorAll('.j-item, .npc-card').forEach((b) => { const ok = !q || b.dataset.search.includes(q); b.hidden = !ok; if (ok) shown++; });
+  const none = document.querySelector('.j-none'); if (none) none.hidden = shown > 0;
+}
+window.addEventListener('resize', () => { if (sketchCtl && document.querySelector('.sketch')) sketchCtl.resize(); });
+window.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || dlg.open) return;
+  if (document.querySelector('.sketch.full')) A.skFull(); else if (ui.mapFull) A.mapFull();
+});
+// Une image ou un croquis vient d'arriver, ou la file d'envoi a changé : on redessine (sauf pendant la frappe)
+function journalRefresh() {
+  const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+  if (ui.tab === 'journal' && C() && !typing && !dlg.open && !document.querySelector('.sketch.full')) render();
+  else renderLater = true;
+}
+media.config({ gid: () => group.current?.id || null, arrive: journalRefresh });
+media.onQueue(() => { const el = document.querySelector('.j-offline'); if (el) el.outerHTML = offlineHtml(); });
+// Copie complète sur l'appareil dès qu'on est en ligne dans un groupe (pour jouer ensuite sans réseau)
+let lastCopy = 0;
+async function copyJournal(force = false) {
+  if (!jShared() || !navigator.onLine || !store.userEmail) return;
+  if (!force && Date.now() - lastCopy < 5 * 60e3) return;
+  lastCopy = Date.now();
+  const j = group.state;
+  const r = await media.copyAll(jMediaIds(j), j.map?.img);
+  offlineInfo = null; refreshOfflineInfo(group.state);
+  if (force) toast(r.missing ? `${r.done} copiée(s), ${r.missing} introuvable(s)` : 'Tout le journal est copié sur cet appareil');
+  if (ui.tab === 'journal') journalRefresh();
+}
+window.addEventListener('online', () => { copyJournal(true).catch(() => {}); journalRefresh(); });
+window.addEventListener('offline', journalRefresh);
+
+const JOURNAL_ACTIONS = {
+  jNew() {
+    const id = R.uid();
+    if (jApply({ t: 'j:new', session: { id, date: todayISO() } }, false)) { ui.jSession = id; ui.jSearch = ''; ui.jView = 'sessions'; render(); window.scrollTo(0, 0); }
+  },
+  jView(el) { ui.jView = el.dataset.v; ui.jSearch = ''; ui.mapPlace = false; render(); },
+  jHistory() { journalHistory(); },
+  jCopyAll() { toast('Copie du journal sur l’appareil…'); copyJournal(true).catch((e) => toast(e.message || 'Copie impossible')); },
+  mapPlace() { ui.mapPlace = !ui.mapPlace; if (ui.mapPlace) toast('Touche la carte à l’endroit du lieu'); render(); },
+  mapZoom(el) { mapCtl?.zoom(+el.dataset.d); },
+  mapFull() { ui.mapFull = !ui.mapFull; document.body.classList.toggle('no-scroll', ui.mapFull); render(); },
+  mapPlaceFor(el) { if (ui.mapPlace === el.dataset.id) { ui.mapPlace = false; render(); } else startPlacing(el.dataset.id); },
+  mapFocus(el) { ui.mapFocusId = el.dataset.id; ui.jView = 'carte'; render(); setTimeout(() => { ui.mapFocusId = null; }, 3000); },
+  mapUpload() {
+    chooseImage(false, async (file) => {
+      try {
+        toast('Préparation de la carte…');
+        const { data, w, h } = await media.readMapImage(file);
+        const old = J().map?.img; const id = `carte_${R.uid()}`;
+        await media.saveMap(id, data);
+        jApply({ t: 'j:map', map: { img: id, w, h } });
+        if (old) media.removeMap(old);
+        Object.assign(mapView, { z: 1, x: 0, y: 0 });
+        toast(jShared() ? (navigator.onLine ? 'Carte partagée avec le groupe' : 'Carte enregistrée : elle partira au groupe au retour du réseau') : 'Carte enregistrée sur cet appareil');
+      } catch (e) { toast(e.message || 'Image refusée'); }
+    });
+  },
+  jGoSession(el) { if (dlg.open) dlg.close(); ui.jView = 'sessions'; ui.jSession = el.dataset.id; ui.jSearch = ''; render(); document.querySelector('.j-page')?.scrollIntoView({ block: 'start' }); },
+  npcNew() { npcDialog(null); },
+  placeNew() { placeDialog(null); },
+  placeOpen(el) { const l = placeOf(J(), el.dataset.id); if (l) placeDialog(l); },
+  npcOpen(el) { const n = npcOf(J(), el.dataset.id); if (n) npcDialog(n); },
+  jPlaceUnlink(el) { jApply({ t: 'j:placeUnlink', sid: ui.jSession, pid: el.dataset.id }); },
+  jNpcUnlink(el) { jApply({ t: 'j:npcUnlink', sid: ui.jSession, nid: el.dataset.id }); },
+  jOpen(el) { ui.jSession = el.dataset.id; render(); if (innerWidth < 720) document.querySelector('.j-page')?.scrollIntoView({ block: 'start' }); },
+  jDelete() {
+    const s = J().journal.find((x) => x.id === ui.jSession); if (!s) return;
+    confirmDialog('Supprimer la session', `Supprimer la session ${s.n}${s.title ? ` « ${esc(s.title)} »` : ''}, ses notes et son croquis ?${jShared() ? ' Elle disparaîtra pour tout le groupe.' : ''} C’est définitif.`, 'Supprimer', () => {
+      if (s.sketch) media.remove(s.sketch);
+      ui.jSession = null;
+      jApply({ t: 'j:del', sid: s.id });
+    });
+  },
+  jTodo(el) { jApply({ t: 'j:todoSet', sid: el.dataset.sid, tid: el.dataset.tid, v: { done: el.checked } }); },
+  jTodoDel(el) { jApply({ t: 'j:todoDel', sid: ui.jSession, tid: el.dataset.tid }); },
+  jSketch() {
+    const s = J().journal.find((x) => x.id === ui.jSession); if (!s) return;
+    const id = R.uid();
+    media.put({ id, strokes: [] }).catch(() => toast('Croquis non créé (mémoire de l’appareil pleine ?)'));
+    ui.skOpenFull = true;
+    jApply({ t: 'j:sketch', sid: s.id, mid: id });
+  },
+  // Ne plus proposer de verser le journal perso dans ce groupe
+  jImportHide() {
+    const c = C(); const id = group.current?.id; if (!id) return;
+    c.jImportHide = [...new Set([...(c.jImportHide || []), id])];
+    commit(); toast('Proposition masquée pour ce groupe.');
+  },
+  // Verser son journal personnel dans celui du groupe (images et croquis copiés aussi, même hors ligne)
+  jImport(el, e) {
+    e?.preventDefault?.();
+    const c = ensureJournal(C());
+    confirmDialog('Verser mon journal', `Copier tes ${c.journal.length} session(s), ${c.npcs.length} PNJ et ${c.lieux.length} lieu(x) dans le journal du groupe ? Les autres joueurs les verront. Ton journal personnel reste intact.`, 'Verser', async () => {
+      const ids = [...c.journal.map((s) => s.sketch), ...c.npcs.map((n) => n.photo), ...c.lieux.map((l) => l.photo)].filter(Boolean);
+      let failed = 0;
+      for (const id of ids) {
+        // Les images du journal perso sont sur l'appareil : elles rejoignent la file d'envoi du groupe
+        const m = await media.load(id).catch(() => null);
+        if (m) { try { await media.put({ id, ...(m.image ? { image: m.image } : { strokes: m.strokes || [] }) }); } catch { failed++; } } else failed++;
+      }
+      if (c.map?.img) {
+        const data = await media.loadMap(c.map.img).catch(() => null);
+        if (data && !group.state.map) { await media.saveMap(c.map.img, data); jApply({ t: 'j:map', map: c.map }); }
+      }
+      jApply({ t: 'j:import', journal: c.journal, npcs: c.npcs, lieux: c.lieux });
+      toast(failed ? `Journal versé ; ${failed} image(s) absente(s) de cet appareil` : 'Journal versé dans le groupe');
+    });
+  },
+  skColor(el) { sketchCtl?.setColor(+el.dataset.c); syncSketchTools(); },
+  skErase() { sketchCtl?.setErase(!sketchCtl.erase); syncSketchTools(); },
+  skUndo() { sketchCtl?.undo(); },
+  skClear() { if (sketchCtl) confirmDialog('Effacer le croquis', 'Effacer tous les traits de cette page ?', 'Effacer', () => { sketchCtl.clear(); }); },
+  skFull() {
+    const w = document.querySelector('.sketch'); if (!w) return;
+    const on = !w.classList.contains('full');
+    w.classList.toggle('full', on); document.body.classList.toggle('no-scroll', on);
+    sketchCtl?.resize();
+  },
+};
+
+// Ajouts rapides depuis une session (PNJ, lieu, piste)
+function journalSubmit(form) {
+  const kind = form.dataset.form;
+  if (kind === 'jNpc' || kind === 'jPlace') {
+    const name = form.n.value.trim(); if (!name) return;
+    const isNpc = kind === 'jNpc';
+    const known = (isNpc ? J().npcs : J().lieux).find((x) => R.norm(x.name) === R.norm(name));
+    const ok = known ? jApply(isNpc ? { t: 'j:npcLink', sid: ui.jSession, nid: known.id } : { t: 'j:placeLink', sid: ui.jSession, pid: known.id })
+      : jApply(isNpc ? { t: 'j:npcAdd', sid: ui.jSession, npc: { id: R.uid(), name, role: '', place: '', attitude: 'inconnu', notes: '' } }
+        : { t: 'j:placeAdd', sid: ui.jSession, place: { id: R.uid(), name, kind: 'autre', where: '', notes: '', npcIds: [] } });
+    if (ok) toast(known ? `${known.name} ajouté à la session` : `${isNpc ? 'Nouveau PNJ' : 'Nouveau lieu'} : ${name} — touche son nom pour compléter sa fiche`);
+  } else if (kind === 'jTodo') {
+    const t = form.t.value.trim(); if (!t) return;
+    jApply({ t: 'j:todoAdd', sid: ui.jSession, todo: { id: R.uid(), t, done: false } });
+  } else return false;
+  setTimeout(() => document.querySelector(`form[data-form="${kind}"] input`)?.focus());
+  return true;
+}
+
+const VIEWS = { fiche: viewFiche, sante: viewSante, sac: viewSac, prog: viewProg, carnet: viewCarnet, magie: viewMagie, journal: viewJournal, groupe: viewGroupe, biblio: viewBiblio };
 
 // ================= Actions =================
 const A = {
   ...GROUP_ACTIONS,
+  ...JOURNAL_ACTIONS,
   tab(el) { ui.tab = el.dataset.tab; localStorage.setItem('whfrp4.tab', ui.tab); window.scrollTo(0, 0); render(); },
   toggleLevelUp() { A.setMode({ dataset: { m: ui.levelUp ? 'normal' : 'prog' } }); },
   modeMenu() {
@@ -2706,12 +3498,15 @@ $app.addEventListener('click', (e) => {
 $app.addEventListener('input', (e) => {
   const el = e.target;
   if (el.id === 'libSearch') { ui.libSearch = el.value; filterLib(el.value); return; }
+  if (el.id === 'jSearch') { ui.jSearch = el.value; filterJournal(); return; }
+  if (el.dataset.jf || el.dataset.jt) { jSave(el, false); return; }
   if (!el.dataset.bind) return;
   setPath(C(), el.dataset.bind, el.hasAttribute('data-num') ? num(el.value) : el.value);
   commit(false);
 });
 $app.addEventListener('change', (e) => {
   const el = e.target;
+  if (el.dataset.jf || el.dataset.jt) { jSave(el, true); return; }
   // Carrière choisie dans le Carnet : la classe et le schéma (si présent en bibliothèque) suivent
   if (el.name === 'carnetCareer') {
     const c = C();
@@ -2736,6 +3531,7 @@ $app.addEventListener('change', (e) => {
 });
 $app.addEventListener('submit', (e) => {
   const form = e.target;
+  if (form.dataset.form?.startsWith('j')) { e.preventDefault(); journalSubmit(form); return; }
   if (form.dataset.form !== 'quickItem') return;
   e.preventDefault();
   const name = form.item.value.trim();
@@ -2748,9 +3544,29 @@ $app.addEventListener('submit', (e) => {
 group.onChange(() => {
   const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
   if (ui.tab === 'groupe' && !typing && !dlg.open && C()) render();
+  if (ui.tab === 'journal' && C()) {
+    // Un autre joueur a écrit dans le journal : les autres champs suivent, pas celui où j'écris
+    if (typing) { if (jKey(document.activeElement)) liveJournalUpdate(); else renderLater = true; return; }
+    if (dlg.open || document.querySelector('.sketch.full')) { renderLater = true; return; }
+    render();
+  }
+  copyJournal().catch(() => {});
 });
+// Début de saisie dans un champ du journal : valeur de départ (pour ne jamais écraser le texte d'un autre)
+$app.addEventListener('focusin', (e) => {
+  const k = jKey(e.target); if (!k) return;
+  const v = jRemote(e.target); if (v !== null && !jTimers.has(e.target)) jBase.set(k, v);
+});
+$app.addEventListener('focusout', (e) => {
+  const k = jKey(e.target);
+  if (k && !jTimers.has(e.target)) jBase.delete(k);
+  renderWhenIdle();
+});
+dlg.addEventListener('close', () => { if (renderLater) renderWhenIdle(); });
 store.onStatus((st, info) => {
   group.refresh();
+  media.flush();
+  copyJournal().catch(() => {});
   const btn = document.getElementById('syncBtn');
   if (btn) { btn.className = `icon-btn sync-${st.state}`; btn.title = st.message; }
   const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);

@@ -141,6 +141,17 @@ export async function joinGroup(id) {
   });
 }
 
+// Ligne du journal des modifications. key : les corrections répétées d'un même texte par la même personne
+// (dans le quart d'heure) remplacent la ligne précédente au lieu d'en ajouter une à chaque pause de frappe.
+export function logEntry(log, e) {
+  const last = log[0];
+  const entry = { id: Math.random().toString(36).slice(2, 10), ...e };
+  if (!entry.cat) delete entry.cat;
+  if (!entry.key) delete entry.key;
+  if (e.key && last?.key === e.key && last.who === e.who && Math.abs(e.date - last.date) < 15 * 60e3) return [{ ...last, ...entry, id: last.id }, ...log.slice(1)];
+  return [entry, ...log].sort((a, b) => b.date - a.date).slice(0, 400);
+}
+
 // fn(state) modifie l'état et renvoie le texte du journal (ou null pour annuler)
 // date = moment réel de la modification (elle a pu attendre hors ligne avant d'être envoyée)
 export async function updateGroup(id, fn, author, date = Date.now()) {
@@ -149,9 +160,11 @@ export async function updateGroup(id, fn, author, date = Date.now()) {
     const snap = await tx.get(groupDoc(id));
     if (!snap.exists()) throw new Error('Groupe introuvable');
     const state = JSON.parse(snap.data().json || '{}');
-    const text = fn(state);
-    if (!text) return false;
-    state.log = [{ id: Math.random().toString(36).slice(2, 10), date, who: author, text }, ...(state.log || [])].sort((a, b) => b.date - a.date).slice(0, 400);
+    // fn renvoie le texte du journal, ou (journal de campagne) { text, changed, cat, key }
+    const r = fn(state);
+    const res = typeof r === 'string' || !r ? { text: r || '', changed: !!r } : r;
+    if (!res.changed && !res.text) return false;
+    if (res.text) state.log = logEntry(state.log || [], { date, who: author, text: res.text, cat: res.cat, key: res.key });
     tx.update(groupDoc(id), { json: JSON.stringify(state), updatedAt: Date.now() });
     return true;
   });
@@ -194,4 +207,55 @@ export async function push(characters, deleted, since) {
   }
   if (n) await batch.commit();
   return n;
+}
+
+// ----- Images et croquis du journal du groupe : groups/{code}/media/{id} -----
+// Trop lourds pour le document du groupe (1 Mo au plus) : un document chacun, sous le groupe.
+// Même règle Firestore que le journal de Dragonbane (même projet Firebase) : réservée aux membres du groupe.
+// Croquis : chaque trait est une chaîne JSON du tableau « strokes » ; ajouter/retirer un trait
+// (arrayUnion / arrayRemove) ne touche pas aux traits des autres joueurs.
+const mediaDoc = (g, id) => fb.doc(db, 'groups', g, 'media', id);
+const fromMedia = (id, d) => ({ id, image: d.image || '', strokes: (d.strokes || []).map((x) => JSON.parse(x)) });
+export async function getMedia(g, id) {
+  who();
+  const snap = await fb.getDoc(mediaDoc(g, id));
+  return snap.exists() ? fromMedia(id, snap.data()) : null;
+}
+export async function setMedia(g, id, m) {
+  who();
+  await fb.setDoc(mediaDoc(g, id), { kind: m.image ? 'image' : 'sketch', image: m.image || '', strokes: (m.strokes || []).map((x) => JSON.stringify(x)), updatedAt: Date.now() });
+}
+export async function editStrokes(g, id, mode, strokes) {
+  who();
+  const v = mode === 'clear' ? [] : mode === 'add' ? fb.arrayUnion(...strokes.map((x) => JSON.stringify(x))) : fb.arrayRemove(...strokes.map((x) => JSON.stringify(x)));
+  // setDoc + merge : marche aussi si la page de croquis n'a pas encore été créée en ligne
+  await fb.setDoc(mediaDoc(g, id), { kind: 'sketch', strokes: v, updatedAt: Date.now() }, { merge: true });
+}
+export function watchMedia(g, id, onData, onError) {
+  return fb.onSnapshot(mediaDoc(g, id), (snap) => { if (snap.exists()) onData(fromMedia(id, snap.data())); }, (e) => onError?.(e));
+}
+export async function deleteMedia(g, id) { who(); await fb.deleteDoc(mediaDoc(g, id)); }
+
+// Carte de campagne : {id} (description) + {id}_p0, _p1… (image découpée, 1 Mo par document au plus)
+const MAP_PART = 900000;
+export async function putMapImage(g, id, data) {
+  who();
+  const n = Math.ceil(data.length / MAP_PART);
+  for (let i = 0; i < n; i++) await fb.setDoc(mediaDoc(g, `${id}_p${i}`), { kind: 'mappart', data: data.slice(i * MAP_PART, (i + 1) * MAP_PART) });
+  await fb.setDoc(mediaDoc(g, id), { kind: 'mapimg', parts: n, updatedAt: Date.now() });
+}
+export async function getMapImage(g, id) {
+  who();
+  const meta = await fb.getDoc(mediaDoc(g, id));
+  if (!meta.exists()) return null;
+  const n = meta.data().parts || 0;
+  const parts = await Promise.all(Array.from({ length: n }, (_, i) => fb.getDoc(mediaDoc(g, `${id}_p${i}`))));
+  return parts.map((x) => x.data()?.data || '').join('') || null;
+}
+export async function deleteMapImage(g, id) {
+  who();
+  const meta = await fb.getDoc(mediaDoc(g, id));
+  const n = meta.exists() ? meta.data().parts || 0 : 0;
+  for (let i = 0; i < n; i++) await fb.deleteDoc(mediaDoc(g, `${id}_p${i}`));
+  await fb.deleteDoc(mediaDoc(g, id));
 }

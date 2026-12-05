@@ -2,7 +2,9 @@
 // Chaque modification est une « opération » (données simples) : appliquée tout de suite sur l'appareil,
 // gardée en file d'attente (même si l'appli est fermée), puis envoyée dès que possible
 // (retour du réseau, limite gratuite de Firebase réinitialisée…). Le journal est écrit à l'envoi.
+// Le journal de campagne (sessions, PNJ, lieux, carte) passe par le même chemin : opérations « j:… » (journal-ops.js).
 import * as cloud from './cloud.js';
+import { applyJournalOp } from './journal-ops.js';
 
 const KEY = 'whfrp4.group';
 const QKEY = 'whfrp4.groupQueue';
@@ -21,7 +23,7 @@ const save = () => {
   localStorage.setItem(QKEY, JSON.stringify(queue));
 };
 
-export const EMPTY = () => ({ money: { co: 0, pa: 0, sc: 0 }, debts: [], items: [], sale: [], quest: [], staff: [], log: [] });
+export const EMPTY = () => ({ money: { co: 0, pa: 0, sc: 0 }, debts: [], items: [], sale: [], quest: [], staff: [], log: [], journal: [], npcs: [], lieux: [], map: null });
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
 // ---------- Argent ----------
@@ -37,6 +39,7 @@ const LISTS = { items: 'matériel', sale: 'ventes', quest: 'objets de quête', s
 export function applyOp(s, op) {
   for (const [k, v] of Object.entries(EMPTY())) if (s[k] === undefined) s[k] = v;
   const find = (list, id) => s[list].find((x) => x.id === id) || fail('Élément introuvable (déjà supprimé ?)');
+  if (op.t.startsWith('j:')) return applyJournalOp(s, op); // { text, changed, cat, key }
   switch (op.t) {
     case 'gain': s.money = addMoney(s.money, op.m); return `+${fmtMoney(op.m)} dans la caisse : ${op.note}`;
     case 'pay':
@@ -85,8 +88,9 @@ function viewState() {
   const s = JSON.parse(JSON.stringify({ ...EMPTY(), ...(cur?.state || {}) }));
   for (const q of queue) {
     try {
-      const text = applyOp(s, q.op);
-      s.log = [{ id: q.id, date: q.date, who: q.author, text, pending: true }, ...s.log];
+      const r = applyOp(s, q.op);
+      const text = typeof r === 'string' ? r : r?.text;
+      if (text) s.log = [{ id: q.id, date: q.date, who: q.author, text, cat: r?.cat, pending: true }, ...s.log];
     } catch { /* opération devenue impossible : elle sera écartée à l'envoi */ }
   }
   return s;
@@ -97,6 +101,15 @@ const errText = (e) => (e.code === 'resource-exhausted' ? 'Limite gratuite de Fi
   : e.code === 'unavailable' || !navigator.onLine ? 'Hors ligne'
   : e.auth ? 'Non connecté (touche le nuage)'
   : e.message || 'Erreur');
+
+const SAME = { 'j:set': (a, b) => a.sid === b.sid && a.field === b.field, 'j:todoSet': (a, b) => a.sid === b.sid && a.tid === b.tid && a.v.done === undefined && b.v.done === undefined,
+  'j:npcSet': (a, b) => a.nid === b.nid, 'j:placeSet': (a, b) => a.pid === b.pid };
+function mergeable(op) {
+  const eq = SAME[op.t]; if (!eq) return null;
+  const q = queue[queue.length - 1]; // seulement la dernière : l'ordre des modifications reste le même
+  if (!q || (flushing && queue.length === 1) || q.op.t !== op.t || q.op.by !== op.by || !eq(q.op, op)) return null;
+  return q;
+}
 
 export const group = {
   get current() { return cur; },
@@ -142,7 +155,15 @@ export const group = {
   apply(op, author) {
     if (!cur?.id) throw new Error('Aucun groupe');
     applyOp(viewState(), op); // vérifie qu'elle est possible
-    queue.push({ id: uid(), op, author, date: Date.now() });
+    // Texte du journal retouché plusieurs fois avant l'envoi (hors ligne) : une seule modification,
+    // qui garde la valeur de départ de la première (pour fusionner avec celle d'un autre joueur)
+    const same = mergeable(op);
+    if (same) {
+      if (op.t === 'j:set') same.op.value = op.value;
+      else if (op.t === 'j:todoSet') same.op.v = { ...same.op.v, ...op.v };
+      else { same.op.v = { ...same.op.v, ...op.v }; same.op.base = { ...op.base, ...same.op.base }; }
+      same.op.at = op.at; same.date = Date.now();
+    } else queue.push({ id: uid(), op, author, date: Date.now() });
     save(); emit();
     this.flush();
   },
