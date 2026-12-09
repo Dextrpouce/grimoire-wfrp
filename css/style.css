@@ -801,3 +801,14 @@ nav.tabs button { min-width: 0; }
 .j-page .quick-add { display: flex; gap: 8px; margin-top: 6px; }
 .j-page .quick-add input { flex: 1; min-width: 0; }
 .j-page .quick-add .btn { flex: none; }
+/* Zone d'écriture au stylet (plein écran, la paume peut rester posée) */
+dialog.pen-zone { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; border: 0; background: var(--parch); }
+dialog.pen-zone::backdrop { background: rgba(8, 5, 4, .8); }
+.pz-card { display: flex; flex-direction: column; gap: 10px; height: 100%; padding: 14px; box-sizing: border-box; }
+.pz-head { display: flex; align-items: center; gap: 8px; }
+.pz-head b { font-family: var(--font-title); font-size: 18px; color: var(--blood); }
+.pz-head .spacer { flex: 1; }
+.pz-head .btn { min-height: 44px; padding: 6px 18px; font-size: 14px; }
+.pz-text { width: 100%; box-sizing: border-box; font-size: 22px; line-height: 1.45; padding: 14px; }
+textarea.pz-text { flex: 1; resize: none; }
+.pz-hint { margin: 0; }

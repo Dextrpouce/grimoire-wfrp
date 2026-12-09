@@ -4,6 +4,7 @@ import * as cloud from './cloud.js';
 import * as media from './media.js';
 import * as SK from './sketch.js';
 import { applyJournalOp } from './journal-ops.js';
+import * as pen from './pen.js';
 import { group, uid as gid, toSC, fmtMoney } from './group.js';
 
 // ================= Utilitaires =================
@@ -2980,6 +2981,9 @@ const A = {
           <button type="button" class="btn ghost small" id="scareTry">Chaos</button>
           <button type="button" class="btn ghost small" id="purifyTry">Sigmar</button>
         </div>
+        <h3>Stylet</h3>
+        <label class="row small"><input type="checkbox" id="penGuard" ${pen.settings.guard ? 'checked' : ''} style="width:auto"> Ignorer la paume pendant que j’écris au stylet (le doigt remarche 2 secondes après)</label>
+        <label class="row small"><input type="checkbox" id="penZone" ${pen.settings.zone ? 'checked' : ''} style="width:auto"> Toucher un champ avec le stylet l’ouvre en grand pour écrire</label>
         ${C() ? `<h3>Personnage</h3>
         <div class="row">
           <button type="button" class="btn ghost small" data-m="duplicate">Dupliquer</button>
@@ -3003,6 +3007,8 @@ const A = {
           a.href = URL.createObjectURL(blob); a.download = `wfrp-personnages-${new Date().toISOString().slice(0, 10)}.json`; a.click();
           setTimeout(() => URL.revokeObjectURL(a.href), 2000);
         };
+        f.querySelector('#penGuard').onchange = (e) => { pen.settings.guard = e.target.checked; };
+        f.querySelector('#penZone').onchange = (e) => { pen.settings.zone = e.target.checked; };
         f.querySelector('#scareToggle').onchange = (e) => { localStorage.setItem('whfrp4.scare', e.target.checked ? 'on' : 'off'); };
         f.querySelector('#scareTry').onclick = () => {
           if (!f.querySelector('#scareToggle').checked) { toast("Active d'abord l'effet"); return; }
