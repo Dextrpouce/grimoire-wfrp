@@ -15,20 +15,30 @@ export const penSeen = () => seen;
 
 const PEN_WINDOW = 2500; // ms après le dernier contact ou survol du stylet
 let lastPen = 0; let seen = false;
-let lastDown = { type: '', at: 0 };
 const penActive = () => settings.guard && seen && Date.now() - lastPen < PEN_WINDOW;
-const markPen = (e) => { if (e.pointerType === 'pen') { lastPen = Date.now(); seen = true; } };
+// Pointes du stylet posées sur l'écran : position actuelle de chacune (pointerId → { x, y })
+const penDown = new Map();
+const markPen = (e) => {
+  if (e.pointerType !== 'pen') return;
+  lastPen = Date.now(); seen = true;
+  if (e.type === 'pointerup' || e.type === 'pointercancel') penDown.delete(e.pointerId);
+  else if (e.type === 'pointerdown' || penDown.has(e.pointerId)) penDown.set(e.pointerId, { x: e.clientX, y: e.clientY });
+};
 // Le stylet est vu au contact et au survol (le Pen Plus est détecté à quelques millimètres de l'écran)
-for (const t of ['pointerover', 'pointermove', 'pointerup']) document.addEventListener(t, markPen, { capture: true, passive: true });
+for (const t of ['pointerover', 'pointermove', 'pointerup', 'pointercancel']) document.addEventListener(t, markPen, { capture: true, passive: true });
 document.addEventListener('pointerdown', (e) => {
   markPen(e);
-  lastDown = { type: e.pointerType, at: Date.now() };
   // Paume : les zones qui écoutent directement le doigt (carte) ne la reçoivent plus ; le croquis la gère lui-même
   if (e.pointerType === 'touch' && penActive() && !e.target.closest?.('.sk-canvas')) e.stopPropagation();
 }, { capture: true });
 
-// Un contact tactile vient-il du stylet ? (Chrome Android envoie aussi des « touch » pour le stylet)
-const isStylus = (e) => [...e.changedTouches].some((t) => t.touchType === 'stylus') || (lastDown.type === 'pen' && Date.now() - lastDown.at < 150);
+// Un contact tactile vient-il du stylet ? Chrome Android envoie aussi des « touch » pour le stylet, mais ne les
+// marque pas toujours « stylus » : on les reconnaît aussi à leur position, celle de la pointe du stylet.
+const atPen = (t) => [...penDown.values()].some((p) => Math.abs(p.x - t.clientX) < 4 && Math.abs(p.y - t.clientY) < 4);
+const fromPen = (t) => t.touchType === 'stylus' || atPen(t);
+const isStylus = (e) => [...e.changedTouches].some(fromPen);
+// Que des touchers de doigt (paume) : aucun ne vient du stylet
+const onlyFingers = (e) => ![...e.changedTouches].some(fromPen);
 
 // Champs qui s'ouvrent dans la zone d'écriture
 const TEXT_TYPES = ['', 'text', 'email'];
@@ -51,8 +61,10 @@ document.addEventListener('touchstart', (e) => {
   }
   if (penActive() && !t.closest?.('.sk-canvas')) e.preventDefault(); // paume : ni clic, ni défilement, ni changement de champ
 }, { capture: true, passive: false });
+// Un toucher refusé à son début l'est jusqu'au bout (pas de défilement) : il ne reste qu'à ne jamais
+// bloquer un trait du stylet, sinon l'écriture manuscrite d'Android ne reçoit rien.
 document.addEventListener('touchmove', (e) => {
-  if ((penActive() || zone.open) && !isStylus(e) && !e.target.closest?.('.sk-canvas')) e.preventDefault();
+  if ((penActive() || zone.open) && onlyFingers(e) && !e.target.closest?.('.sk-canvas')) e.preventDefault();
 }, { capture: true, passive: false });
 
 // ---------- Zone d'écriture ----------
