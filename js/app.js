@@ -256,9 +256,10 @@ function showCareerTalentInfo(c, entry, levelIdx) {
       ${info?.tests && info.tests !== '-' ? `<p class="small" style="margin:0 0 8px"><b>Tests :</b> ${esc(info.tests)}</p>` : ''}
       <p style="margin:0 0 10px;white-space:pre-line">${esc(info?.desc || 'Pas encore de description dans la bibliothèque du groupe.')}</p>
       ${st.future ? '<p class="small muted" style="margin:0">Disponible à cet échelon de ta carrière.</p>'
-        : st.atMax ? '<p class="small muted" style="margin:0">Maximum atteint.</p>' : ''}`,
-    actions: [{ label: 'Fermer', cls: 'ghost', primary: !can },
-      ...(!st.future && !st.atMax ? [{ label: `Acheter · ${st.cost} XP`, cls: can ? 'gold' : 'ghost', primary: can,
+        : st.atMax ? '<p class="small muted" style="margin:0">Maximum atteint.</p>'
+        : !ui.levelUp ? `<p class="small muted" style="margin:0">Coût : ${st.cost} XP. Passe en mode progression pour l’acheter.</p>` : ''}`,
+    actions: [{ label: 'Fermer', cls: 'ghost', primary: !(can && ui.levelUp) },
+      ...(ui.levelUp && !st.future && !st.atMax ? [{ label: `Acheter · ${st.cost} XP`, cls: can ? 'gold' : 'ghost', primary: can,
         onClick: () => { if (!can) { toast(`Il te manque ${st.cost - avail(c)} XP`); return false; } setTimeout(() => A.buyCareerTalent({ dataset: { entry } }), 0); } }] : [])],
   });
 }
@@ -876,8 +877,9 @@ function viewProg(c) {
           <button class="btn green" style="flex:1" data-act="gainXp">${icon('plus')} Gagner de l'XP</button>
           <button class="btn ${ui.levelUp ? 'ghost' : 'gold'}" style="flex:1" data-act="toggleLevelUp">${icon('star')} ${ui.levelUp ? 'Quitter la progression' : 'Mode progression'}</button>
         </div>
+        ${!ui.levelUp && avail(c) > 0 ? '<p class="small muted" style="margin:8px 0 0">Le <b>Conseiller XP</b> s’affiche ici en mode progression : il te dit quoi acheter pour finir ton échelon et ce qui rapporte le plus.</p>' : ''}
       </section>
-      ${viewAdvisor(c)}
+      ${ui.levelUp ? viewAdvisor(c) : ''}
       <section class="card">
         <h2>Carrière <button class="icon-btn h-act" data-act="editCareer" aria-label="Modifier">${icon('edit')}</button></h2>
         ${hasCareer ? `
@@ -894,9 +896,9 @@ function viewProg(c) {
           ${(L.talents || []).length ? `<h3>Talents de l'échelon ${lvl}</h3><div class="ct-list">${L.talents.map((e) => {
             const st = careerTalentState(c, e, lvl - 1);
             const can = !st.atMax && st.cost <= avail(c);
-            return `<div class="ct-line"><button type="button" class="ct-n ct-info" data-act="careerTalentInfo" data-entry="${esc(e)}" data-l="${lvl - 1}" title="Lire ce que fait ce talent">
+            return `<div class="ct-line"><button type="button" class="ct-n ct-info" data-act="careerTalentInfo" data-entry="${esc(e)}" data-l="${lvl - 1}">
                 <span class="ct-name">${esc(e)} <span class="ct-i" aria-hidden="true">ⓘ</span></span>${st.owned.length ? `<span class="small muted ct-own">${ownedLabel(st)}${st.atMax ? ' · maximum atteint' : ''}</span>` : ''}${talentExcerpt(e)}</button>
-              ${st.atMax ? '<span class="ct-max">max</span>' : `<button class="btn small ${can ? 'gold' : 'ghost'}" data-act="buyCareerTalent" data-entry="${esc(e)}" ${can ? '' : 'disabled'}>${icon('plus')} ${st.cost} XP</button>`}</div>`;
+              ${st.atMax ? '<span class="ct-max">max</span>' : !ui.levelUp ? '' : `<button class="btn small ${can ? 'gold' : 'ghost'}" data-act="buyCareerTalent" data-entry="${esc(e)}" ${can ? '' : 'disabled'}>${icon('plus')} ${st.cost} XP</button>`}</div>`;
           }).join('')}</div>` : ''}
           <div class="row" style="margin-top:12px">
             ${lvl < 4 ? `<button class="btn gold" style="flex:1" data-act="nextLevel" ${p.complete && avail(c) >= R.LEVEL_UP_COST ? '' : 'disabled'}>Échelon ${lvl + 1} (${R.LEVEL_UP_COST} XP)</button>` : ''}
@@ -2293,6 +2295,7 @@ const A = {
   },
   // --- Conseiller XP ---
   advBuy(el) {
+    if (!ui.levelUp) { toast('Passe en mode progression pour dépenser ton XP'); return; }
     const c = C(); const it = advisorItem(c, el.dataset.id);
     if (!it) { render(); return; }
     const n = buyAdvice(c, it);
@@ -2300,6 +2303,7 @@ const A = {
     if (n) { commit(); toast(`${it.label || it.buyLabel || it.title} : ${n} augmentation${n > 1 ? 's' : ''} achetée${n > 1 ? 's' : ''}`); }
   },
   advBuyAll() {
+    if (!ui.levelUp) { toast('Passe en mode progression pour dépenser ton XP'); return; }
     const c = C(); const plan = R.finishLevelPlan(c, findTalentInfo);
     if (!plan?.items.length) return;
     if (plan.total > avail(c)) { toast(`Il te manque ${plan.total - avail(c)} XP`); return; }
@@ -2420,7 +2424,10 @@ const A = {
   // --- Talents ---
   addTalent() { if (ui.mode === 'normal') { toast('Passe en mode progression ou libre pour ajouter un talent'); return; } A.editTalent({ dataset: { i: '-1' } }); },
   careerTalentInfo(el) { showCareerTalentInfo(C(), el.dataset.entry, +el.dataset.l || 0); },
-  buyCareerTalent(el) { A.editTalent({ dataset: { i: '-1', entry: el.dataset.entry, buy: '1' } }); },
+  buyCareerTalent(el) {
+    if (!ui.levelUp) { toast('Passe en mode progression pour dépenser ton XP'); return; }
+    A.editTalent({ dataset: { i: '-1', entry: el.dataset.entry, buy: '1' } });
+  },
   editTalent(el) {
     const c = C(); const i = +el.dataset.i; const t = c.talents[i];
     if (t && !isFree()) { showTalentCard(c, t); return; }
