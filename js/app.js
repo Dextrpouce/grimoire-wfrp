@@ -227,13 +227,40 @@ function careerTalentPicker(c, buying) {
         : st.atMax ? `✓ max ${st.times}/${st.max}`
         : [ownedLabel(st), buying ? `<b class="${st.cost > avail(c) ? 'bad' : ''}">${st.cost} XP</b>` : ''].filter(Boolean).join(' · ');
       return `<button type="button" class="ct-row ${off ? 'off' : ''}" data-entry="${esc(e)}" ${off ? 'disabled' : ''}>
-        <span class="ct-n">${esc(e)}${i + 1 === lvl ? ' <span class="career-mark" title="Un talent de l’échelon actuel est nécessaire pour le terminer">◆</span>' : ''}</span>
+        <span class="ct-n"><span>${esc(e)}${i + 1 === lvl ? ' <span class="career-mark" title="Un talent de l’échelon actuel est nécessaire pour le terminer">◆</span>' : ''}</span>${talentExcerpt(e)}</span>
         <span class="ct-s">${status}</span></button>`;
     }).join('');
     return `<div class="ct-level ${i + 1 > lvl ? 'future' : ''}"><div class="ct-h">Échelon ${i + 1} · ${esc(L.title || '')}${i + 1 === lvl ? ' <span class="tag">actuel</span>' : ''}</div>${rows}</div>`;
   }).join('');
   return `<div class="ct-pick">${levels}</div>
     <div class="field full" id="ctChoice" hidden><label id="ctChoiceLbl">Précision</label><input name="ctSpec" placeholder="ex. Forêts, Vue, Nobles…"></div>`;
+}
+
+// Ce que fait un talent, en deux lignes au plus (description de la bibliothèque)
+function talentExcerpt(entry) {
+  const d = store.findTalent(entry)?.desc;
+  return d ? `<span class="ct-desc">${esc(d)}</span>` : '';
+}
+// Fiche d'un talent de la carrière : effet, maximum, tests, et achat si possible
+function showCareerTalentInfo(c, entry, levelIdx) {
+  const info = store.findTalent(entry);
+  const st = careerTalentState(c, entry, levelIdx);
+  const can = !st.future && !st.atMax && st.cost <= avail(c);
+  openDialog({
+    title: entry,
+    body: `<p class="small" style="margin:0 0 8px">${[
+      `Échelon ${levelIdx + 1}`,
+      info?.max ? `Max : ${esc(info.max)}${st.max != null ? ` (= ${st.max} pour toi)` : ''}` : '',
+      st.owned.length ? ownedLabel(st) : '',
+    ].filter(Boolean).join(' · ')}</p>
+      ${info?.tests && info.tests !== '-' ? `<p class="small" style="margin:0 0 8px"><b>Tests :</b> ${esc(info.tests)}</p>` : ''}
+      <p style="margin:0 0 10px;white-space:pre-line">${esc(info?.desc || 'Pas encore de description dans la bibliothèque du groupe.')}</p>
+      ${st.future ? '<p class="small muted" style="margin:0">Disponible à cet échelon de ta carrière.</p>'
+        : st.atMax ? '<p class="small muted" style="margin:0">Maximum atteint.</p>' : ''}`,
+    actions: [{ label: 'Fermer', cls: 'ghost', primary: !can },
+      ...(!st.future && !st.atMax ? [{ label: `Acheter · ${st.cost} XP`, cls: can ? 'gold' : 'ghost', primary: can,
+        onClick: () => { if (!can) { toast(`Il te manque ${st.cost - avail(c)} XP`); return false; } setTimeout(() => A.buyCareerTalent({ dataset: { entry } }), 0); } }] : [])],
+  });
 }
 
 // Talent en lecture seule (modes normal et progression)
@@ -779,7 +806,7 @@ function viewAdvisor(c) {
     ${p.talentsNeeded ? line(p.talentsOk.length > 0, 'Talent de l’échelon', p.talentsOk.length ? `✓ ${esc(p.talentsOk.join(', '))}` : 'à prendre') : ''}
     <div class="adv-bar" role="img" aria-label="${plan.total} XP nécessaires, ${xp} XP disponibles"><span style="width:${Math.min(100, plan.total ? Math.round((xp / plan.total) * 100) : 100)}%" class="${plan.total <= xp ? 'ok' : ''}"></span></div>
     <div class="adv-cond small"><b class="${plan.total <= xp ? 'ok' : 'miss'}">${plan.total <= xp ? 'Faisable maintenant' : `Il manque ${plan.total - xp} XP`}</b><span class="muted">coût ${plan.total} XP · tu as ${xp}</span></div>
-    <div class="ct-list adv-list">${plan.items.map((it) => `<div class="ct-line"><div class="ct-n">${esc(it.label)}<div class="small muted">${it.kind === 'talent' ? esc(it.detail) : `${it.from} → ${it.to} augm. · ${it.detail}`}</div></div>${advBuyBtn(c, it)}</div>`).join('')}</div>
+    <div class="ct-list adv-list">${plan.items.map((it) => `<div class="ct-line"><div class="ct-n">${esc(it.label)}<div class="small muted">${it.kind === 'talent' ? esc(it.detail) : `${it.from} → ${it.to} augm. · ${it.detail}`}</div>${it.kind === 'talent' ? talentExcerpt(it.entry) : ''}</div>${advBuyBtn(c, it)}</div>`).join('')}</div>
     ${plan.missingSkills && plan.skillsCandidates > plan.missingSkills ? `<p class="small muted adv-note">${plan.missingSkills > 1 ? `Les ${plan.missingSkills} compétences les moins chères` : 'La compétence la moins chère'} parmi les ${plan.skillsCandidates} qui ne sont pas encore à ${p.need}.</p>` : ''}
     ${plan.skillsShort ? `<p class="small adv-note bad">Il manque ${plan.skillsShort} compétence(s) de carrière sur ta fiche : ajoute-les (mode libre) pour pouvoir terminer l’échelon.</p>` : ''}
     ${plan.items.length > 1 ? `<button class="btn block ${plan.total <= xp ? '' : 'ghost'}" data-act="advBuyAll" ${plan.total <= xp ? '' : 'disabled'}>Acheter les ${plan.items.length} · ${plan.total} XP</button>` : ''}` : '';
@@ -867,7 +894,8 @@ function viewProg(c) {
           ${(L.talents || []).length ? `<h3>Talents de l'échelon ${lvl}</h3><div class="ct-list">${L.talents.map((e) => {
             const st = careerTalentState(c, e, lvl - 1);
             const can = !st.atMax && st.cost <= avail(c);
-            return `<div class="ct-line"><div class="ct-n">${esc(e)}${st.owned.length ? `<div class="small muted">${ownedLabel(st)}${st.atMax ? ' · maximum atteint' : ''}</div>` : ''}</div>
+            return `<div class="ct-line"><button type="button" class="ct-n ct-info" data-act="careerTalentInfo" data-entry="${esc(e)}" data-l="${lvl - 1}" title="Lire ce que fait ce talent">
+                <span class="ct-name">${esc(e)} <span class="ct-i" aria-hidden="true">ⓘ</span></span>${st.owned.length ? `<span class="small muted ct-own">${ownedLabel(st)}${st.atMax ? ' · maximum atteint' : ''}</span>` : ''}${talentExcerpt(e)}</button>
               ${st.atMax ? '<span class="ct-max">max</span>' : `<button class="btn small ${can ? 'gold' : 'ghost'}" data-act="buyCareerTalent" data-entry="${esc(e)}" ${can ? '' : 'disabled'}>${icon('plus')} ${st.cost} XP</button>`}</div>`;
           }).join('')}</div>` : ''}
           <div class="row" style="margin-top:12px">
@@ -2391,6 +2419,7 @@ const A = {
 
   // --- Talents ---
   addTalent() { if (ui.mode === 'normal') { toast('Passe en mode progression ou libre pour ajouter un talent'); return; } A.editTalent({ dataset: { i: '-1' } }); },
+  careerTalentInfo(el) { showCareerTalentInfo(C(), el.dataset.entry, +el.dataset.l || 0); },
   buyCareerTalent(el) { A.editTalent({ dataset: { i: '-1', entry: el.dataset.entry, buy: '1' } }); },
   editTalent(el) {
     const c = C(); const i = +el.dataset.i; const t = c.talents[i];
