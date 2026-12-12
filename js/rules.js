@@ -458,6 +458,161 @@ export function careerProgress(c) {
   };
 }
 
+// ---------- Conseiller XP ----------
+// Coût pour faire passer une caractéristique ou une compétence de `from` à `to` augmentations
+export function stepsCost(type, from, to, inCareer = true) {
+  let total = 0;
+  const parts = [];
+  for (let a = from; a < to; a++) {
+    const cost = advanceCost(type, a, inCareer);
+    total += cost;
+    const last = parts[parts.length - 1];
+    if (last && last.cost === cost) last.n++; else parts.push({ n: 1, cost });
+  }
+  return { total, detail: parts.map((p) => `${p.n} × ${p.cost}`).join(' + ') };
+}
+
+const escH = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const charName = (k) => CHARS.find((x) => x.key === k)?.name || k;
+
+// État d'un talent de carrière : fois pris, maximum, coût du prochain niveau
+function careerTalentInfo(c, entry, findTalent) {
+  const owned = ownedForEntry(c, entry);
+  const choice = talentNeedsChoice(entry);
+  const max = talentMax(c, findTalent?.(entry)?.max);
+  const times = choice ? 0 : owned.reduce((n, t) => n + (+t.times || 0), 0);
+  return { entry, owned, choice, max, times, atMax: !choice && max != null && times >= max, cost: talentCost(times, true) };
+}
+
+// Achats les moins chers pour terminer l'échelon actuel
+export function finishLevelPlan(c, findTalent) {
+  if (!c.career?.name) return null;
+  const p = careerProgress(c);
+  const items = [];
+  for (const k of p.chars) {
+    const adv = +c.chars[k].advances || 0;
+    if (adv >= p.need) continue;
+    const s = stepsCost('char', adv, p.need);
+    items.push({ id: `char:${k}`, kind: 'char', key: k, label: charName(k), from: adv, to: p.need, cost: s.total, detail: s.detail });
+  }
+  const missingSkills = Math.max(0, p.skillsNeeded - p.skillsOk.length);
+  const candidates = c.skills.filter((s) => skillInCareer(c, s) && (+s.advances || 0) < p.need)
+    .map((s) => {
+      const adv = +s.advances || 0;
+      const st = stepsCost('skill', adv, p.need);
+      return { id: `skill:${s.id}`, kind: 'skill', skillId: s.id, label: skillLabel(s), from: adv, to: p.need, cost: st.total, detail: st.detail };
+    })
+    .sort((a, b) => a.cost - b.cost || b.from - a.from);
+  items.push(...candidates.slice(0, missingSkills));
+  const skillsShort = Math.max(0, missingSkills - candidates.length);
+  if (p.talentsOk.length < p.talentsNeeded) {
+    const L = c.career.levels[careerLevel(c) - 1] || {};
+    const best = (L.talents || []).map((e) => careerTalentInfo(c, e, findTalent)).filter((t) => !t.atMax).sort((a, b) => a.cost - b.cost)[0];
+    if (best) items.push({ id: `talent:${best.entry}`, kind: 'talent', entry: best.entry, label: best.entry, cost: best.cost, detail: 'un talent de l’échelon, au choix' });
+  }
+  const total = items.reduce((n, it) => n + it.cost, 0);
+  return { progress: p, items, total, missingSkills, skillsCandidates: candidates.length, skillsShort, complete: p.complete };
+}
+
+// Ce qu'apporte un point de bonus en plus, selon la caractéristique
+function bonusGain(c, k) {
+  const sp = SPECIES[c.species] || SPECIES['Humain'];
+  if (k === 'F') return sp.sb ? '+1 aux dégâts de mêlée et +1 Blessure' : '+1 aux dégâts de mêlée';
+  if (k === 'E') return `+${2 + talentTimes(c, 'Robuste') + talentTimes(c, 'Hardy')} Blessures et 1 dégât de moins à chaque coup encaissé`;
+  if (k === 'FM') return '+1 Blessure';
+  if (k === 'I') return '+1 à l’initiative';
+  return null;
+}
+
+// Achats qui rapportent le plus pour leur prix (au plus `limit`)
+export function bestValueAdvice(c, findTalent, limit = 5) {
+  const out = [];
+  const careerChars = CHARS.map((x) => x.key).filter((k) => charInCareer(c, k));
+  const levels = c.career?.levels?.slice(0, careerLevel(c)) || [];
+  const careerTalents = [...new Set(levels.flatMap((l) => l.talents || []))];
+
+  // 1. Talents de carrière à gros effet : Robuste, talents à +5 en caractéristique
+  for (const entry of careerTalents) {
+    const t = careerTalentInfo(c, entry, findTalent);
+    if (t.atMax) continue;
+    const base = norm(talentBase(entry));
+    if (HARDY_NAMES.some((n) => norm(n) === base)) {
+      const be = charBonus(c, 'E');
+      const w = maxWounds(c);
+      if (be > 0) out.push({ id: `talent:${entry}`, kind: 'talent', entry, tag: 'Talent', title: entry, cost: t.cost, score: 3,
+        why: `<b>+${be} Blessures</b> (${w} → ${w + be}) : il ajoute ton Bonus d’Endurance. Le plus gros gain de survie pour ce prix.` });
+      continue;
+    }
+    const k = Object.keys(CHAR_TALENTS).find((key) => CHAR_TALENTS[key].some((n) => norm(n) === base));
+    if (k && !t.times) {
+      const adv = +c.chars[k].advances || 0;
+      const five = stepsCost('char', adv, adv + 5, charInCareer(c, k)).total;
+      if (five > t.cost) out.push({ id: `talent:${entry}`, kind: 'talent', entry, tag: 'Talent', title: entry, cost: t.cost, score: 2.5,
+        why: `<b>+5 en ${charName(k)}</b> pour ${t.cost} XP. Cinq augmentations te coûteraient ${five} XP.` });
+    }
+  }
+
+  // 2. Seuils de bonus à portée (3 augmentations au plus)
+  for (const k of careerChars) {
+    const gain = bonusGain(c, k);
+    if (!gain) continue;
+    const v = charValue(c, k);
+    const steps = 10 - (v % 10);
+    if (steps > 3) continue;
+    const adv = +c.chars[k].advances || 0;
+    const s = stepsCost('char', adv, adv + steps);
+    out.push({ id: `char:${k}:${adv + steps}`, kind: 'char', key: k, to: adv + steps, tag: 'Seuil', title: `${charName(k)} ${v} → ${v + steps}`, cost: s.total, score: 2.8 - steps * 0.2,
+      why: `Ton Bonus de ${k} passe à ${bonus(v) + 1} : <b>${gain}</b>.` });
+  }
+
+  // 3. Compétence d'arme ou caractéristique ? (la compétence d'arme la plus avancée)
+  const weapon = c.skills.filter((s) => /^(projectiles|corps a corps)/.test(norm(s.name)) && skillInCareer(c, s) && (+s.advances || 0) > 0)
+    .sort((a, b) => (+b.advances || 0) - (+a.advances || 0))[0];
+  if (weapon) {
+    const sCost = advanceCost('skill', +weapon.advances || 0, true);
+    const inC = charInCareer(c, weapon.char);
+    const cCost = advanceCost('char', +c.chars[weapon.char].advances || 0, inC);
+    const others = c.skills.filter((s) => s !== weapon && s.char === weapon.char && (+s.advances || 0) > 0).map(skillLabel).slice(0, 3);
+    if (sCost < cCost) out.push({ id: `skill:${weapon.id}:${(+weapon.advances || 0) + 1}`, kind: 'skill', skillId: weapon.id, to: (+weapon.advances || 0) + 1, tag: 'Comparer', title: skillLabel(weapon), cost: sCost, score: 2,
+      why: `<b>+1 pour ${sCost} XP</b>, contre ${cCost} XP pour +1 en ${weapon.char}${inC ? '' : ' (hors carrière)'}.${others.length ? ` Prends plutôt la ${weapon.char} si tu utilises aussi ${escH(others.join(', '))} : elle les monte toutes.` : ''}` });
+  }
+
+  // 4. Compétences de carrière encore au tarif le plus bas
+  const cheap = c.skills.filter((s) => skillInCareer(c, s) && (+s.advances || 0) < 5)
+    .sort((a, b) => (+b.advances || 0) - (+a.advances || 0)).slice(0, 3);
+  if (cheap.length) {
+    const first = cheap[0];
+    out.push({ id: `skill:${first.id}:${(+first.advances || 0) + 1}`, kind: 'skill', skillId: first.id, to: (+first.advances || 0) + 1, tag: 'Pas cher', title: cheap.map(skillLabel).join(', '), cost: advanceCost('skill', 0, true), score: 1.5, buyLabel: skillLabel(first),
+      why: `Moins de 5 augmentations : la prochaine coûte encore <b>${advanceCost('skill', 0, true)} XP</b>. Le bouton achète ${escH(skillLabel(first))}.` });
+  }
+
+  // 5. Dernière augmentation avant que le prix monte
+  for (const k of careerChars) {
+    const adv = +c.chars[k].advances || 0;
+    if (adv % 5 !== 4) continue;
+    out.push({ id: `char:${k}:${adv + 1}`, kind: 'char', key: k, to: adv + 1, tag: 'Palier', title: charName(k), cost: advanceCost('char', adv), score: 1.2,
+      why: `Dernière augmentation à ${advanceCost('char', adv)} XP : à partir de la ${adv + 2}e, ce sera <b>${advanceCost('char', adv + 1)} XP</b>.` });
+  }
+
+  // Une seule suggestion par achat, les meilleures d'abord
+  const seen = new Set();
+  return out.sort((a, b) => b.score - a.score || a.cost - b.cost)
+    .filter((x) => { const key = x.id.split(':').slice(0, 2).join(':'); if (seen.has(key)) return false; seen.add(key); return true; })
+    .slice(0, limit);
+}
+
+// Caractéristiques hors carrière dont dépend une compétence qu'on fait monter (rappel de prix)
+export function offCareerWarnings(c) {
+  // Caractéristiques des armes d'abord, puis celles dont les compétences sont les plus montées
+  const weight = {};
+  for (const s of c.skills) {
+    if ((+s.advances || 0) <= 0 || !skillInCareer(c, s)) continue;
+    weight[s.char] = (weight[s.char] || 0) + (+s.advances || 0) + (/^(projectiles|corps a corps)/.test(norm(s.name)) ? 1000 : 0);
+  }
+  const keys = Object.keys(weight).filter((k) => c.chars[k] && !charInCareer(c, k)).sort((a, b) => weight[b] - weight[a]);
+  return keys.slice(0, 2).map((k) => ({ key: k, title: `${charName(k)} ${charValue(c, k)}`, cost: advanceCost('char', +c.chars[k].advances || 0, false) }));
+}
+
 // ---------- Personnage vierge ----------
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 

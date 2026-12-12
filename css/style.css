@@ -812,3 +812,34 @@ dialog.pen-zone::backdrop { background: rgba(8, 5, 4, .8); }
 .pz-text { width: 100%; box-sizing: border-box; font-size: 22px; line-height: 1.45; padding: 14px; }
 textarea.pz-text { flex: 1; resize: none; }
 .pz-hint { margin: 0; }
+
+/* ---------- Conseiller XP (onglet Progrès) ---------- */
+.advisor { border-color: var(--gold); }
+.adv-tip { padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, .35); border: 1px solid var(--line); }
+.adv-tip-h { font-family: var(--font-title); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #6b4c10; margin-bottom: 2px; }
+.adv-tip p { margin: 0; font-size: 16px; }
+.adv-sub { margin: -4px 0 8px; }
+.adv-cond { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 3px 0; font-size: 15px; }
+.adv-cond b { text-align: right; }
+.adv-cond .ok, .adv-bar span.ok { color: var(--green); }
+.adv-cond .miss { color: var(--blood); }
+.adv-bar { height: 10px; margin: 8px 0 2px; border-radius: 5px; background: rgba(60, 40, 22, .14); overflow: hidden; }
+.adv-bar span { display: block; height: 100%; border-radius: 5px; background: var(--gold); }
+.adv-bar span.ok { background: var(--green); }
+.adv-list { margin-top: 6px; }
+.adv-note { margin: 6px 0 10px; }
+.adv-note.bad { color: var(--blood); }
+.adv-buy { min-width: 70px; min-height: 40px; flex-shrink: 0; }
+.adv-cards { display: flex; flex-direction: column; gap: 8px; }
+.adv-card { padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, .3); border: 1px solid var(--line); }
+.adv-card.note { background: transparent; border-style: dashed; }
+.adv-card p { margin: 4px 0 0; font-size: 15px; color: var(--ink-soft); }
+.adv-card p b { color: var(--ink); }
+.adv-head { display: flex; align-items: center; gap: 8px; }
+.adv-title { flex: 1; min-width: 0; font-size: 16px; }
+.adv-tag { flex: none; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 2px 7px; border-radius: 5px; background: rgba(60, 40, 22, .1); color: #4f4438; }
+.adv-tag.talent { background: #e2ecdf; color: #2f5a2c; }
+.adv-tag.seuil { background: #efe0e0; color: #7a1a17; }
+.adv-tag.cmp { background: #e3e6f2; color: #2f3f73; }
+.adv-tag.cheap { background: #f6e3cf; color: #7a3d0c; }
+.adv-tag.palier { background: #f0dfb4; color: #6b4c10; }

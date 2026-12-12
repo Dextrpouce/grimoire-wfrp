@@ -732,6 +732,98 @@ function viewSac(c) {
   </div>`;
 }
 
+// ---------- Conseiller XP ----------
+const findTalentInfo = (n) => store.findTalent(n);
+function advisorData(c) {
+  return { plan: R.finishLevelPlan(c, findTalentInfo), best: R.bestValueAdvice(c, findTalentInfo), warn: R.offCareerWarnings(c) };
+}
+function advisorItem(c, id) {
+  const { plan, best } = advisorData(c);
+  return [...(plan?.items || []), ...best].find((x) => x.id === id);
+}
+// Ce que la carte de conseil met en avant, en une phrase
+function advisorTip(c, plan, best) {
+  const xp = avail(c);
+  const lvl = R.careerLevel(c);
+  const firstOk = best.find((b) => b.cost <= xp);
+  if (plan && plan.complete) {
+    return lvl < 4 && xp >= R.LEVEL_UP_COST ? `Ton échelon est terminé : passe à l’échelon ${lvl + 1} (<b>${R.LEVEL_UP_COST} XP</b>), dans la carte Carrière.`
+      : `Ton échelon est terminé.${firstOk ? ` Bon achat du moment : <b>${esc(firstOk.buyLabel || firstOk.title)}</b> (${firstOk.cost} XP).` : ''}`;
+  }
+  if (plan && plan.items.length && plan.total <= xp) {
+    const left = xp - plan.total;
+    return `Termine ton échelon : <b>${plan.total} XP</b>, il t’en restera ${left}.${best[0] && best[0].cost > left ? ` ${esc(best[0].title)} attendra la prochaine séance.` : ''}`;
+  }
+  if (plan && plan.items.length) {
+    return `Il te faut <b>${plan.total} XP</b> pour finir l’échelon (il t’en manque ${plan.total - xp}).${firstOk ? ` En attendant : <b>${esc(firstOk.buyLabel || firstOk.title)}</b> (${firstOk.cost} XP).` : ''}`;
+  }
+  return firstOk ? `Bon achat du moment : <b>${esc(firstOk.buyLabel || firstOk.title)}</b> (${firstOk.cost} XP).` : 'Gagne un peu d’XP : les conseils s’affichent selon ce que tu peux acheter.';
+}
+const advBuyBtn = (c, it, label = it.label || it.title) => {
+  const ok = it.cost <= avail(c);
+  return `<button class="btn small ${ok ? 'gold' : 'ghost'} adv-buy" data-act="advBuy" data-id="${esc(it.id)}" ${ok ? '' : 'disabled'}
+    aria-label="Acheter ${esc(label)}, ${it.cost} XP" title="${ok ? '' : `Il te manque ${it.cost - avail(c)} XP`}">${it.cost} XP</button>`;
+};
+function viewAdvisor(c) {
+  const { plan, best, warn } = advisorData(c);
+  const lvl = R.careerLevel(c);
+  const L = c.career.levels[lvl - 1] || {};
+  const xp = avail(c);
+  const p = plan?.progress;
+  const line = (ok, label, value) => `<div class="adv-cond"><span>${label}</span><b class="${ok ? 'ok' : 'miss'}">${value}</b></div>`;
+  const finish = plan && !plan.complete ? `
+    <h3>1. Terminer l’échelon</h3>
+    <p class="small muted adv-sub">${esc(c.career.name)}${L.title && R.norm(L.title) !== R.norm(c.career.name) ? ` (${esc(L.title)})` : ''}, échelon ${lvl}.${lvl < 4 ? ` Ensuite, passer à l’échelon ${lvl + 1} coûte ${R.LEVEL_UP_COST} XP.` : ''}</p>
+    ${line(p.charsOk.length === p.chars.length, 'Caractéristiques de carrière', `${p.charsOk.length} sur ${p.chars.length}${p.charsOk.length < p.chars.length ? ` · manque ${p.chars.filter((k) => !p.charsOk.includes(k)).join(', ')}` : ''}`)}
+    ${line(p.skillsOk.length >= p.skillsNeeded, `Compétences à ${p.need} augm.`, `${p.skillsOk.length} sur ${p.skillsNeeded}${plan.missingSkills ? ` · manque ${plan.missingSkills}` : ''}`)}
+    ${p.talentsNeeded ? line(p.talentsOk.length > 0, 'Talent de l’échelon', p.talentsOk.length ? `✓ ${esc(p.talentsOk.join(', '))}` : 'à prendre') : ''}
+    <div class="adv-bar" role="img" aria-label="${plan.total} XP nécessaires, ${xp} XP disponibles"><span style="width:${Math.min(100, plan.total ? Math.round((xp / plan.total) * 100) : 100)}%" class="${plan.total <= xp ? 'ok' : ''}"></span></div>
+    <div class="adv-cond small"><b class="${plan.total <= xp ? 'ok' : 'miss'}">${plan.total <= xp ? 'Faisable maintenant' : `Il manque ${plan.total - xp} XP`}</b><span class="muted">coût ${plan.total} XP · tu as ${xp}</span></div>
+    <div class="ct-list adv-list">${plan.items.map((it) => `<div class="ct-line"><div class="ct-n">${esc(it.label)}<div class="small muted">${it.kind === 'talent' ? esc(it.detail) : `${it.from} → ${it.to} augm. · ${it.detail}`}</div></div>${advBuyBtn(c, it)}</div>`).join('')}</div>
+    ${plan.missingSkills && plan.skillsCandidates > plan.missingSkills ? `<p class="small muted adv-note">${plan.missingSkills > 1 ? `Les ${plan.missingSkills} compétences les moins chères` : 'La compétence la moins chère'} parmi les ${plan.skillsCandidates} qui ne sont pas encore à ${p.need}.</p>` : ''}
+    ${plan.skillsShort ? `<p class="small adv-note bad">Il manque ${plan.skillsShort} compétence(s) de carrière sur ta fiche : ajoute-les (mode libre) pour pouvoir terminer l’échelon.</p>` : ''}
+    ${plan.items.length > 1 ? `<button class="btn block ${plan.total <= xp ? '' : 'ghost'}" data-act="advBuyAll" ${plan.total <= xp ? '' : 'disabled'}>Acheter les ${plan.items.length} · ${plan.total} XP</button>` : ''}` : '';
+  const tags = { Talent: 'talent', Seuil: 'seuil', Comparer: 'cmp', 'Pas cher': 'cheap', Palier: 'palier' };
+  const bestHtml = best.length || warn.length ? `
+    <h3>${finish ? '2. ' : ''}Meilleurs rapports</h3>
+    <p class="small muted adv-sub">Classés selon ce que chaque XP te rapporte.</p>
+    <div class="adv-cards">${best.map((b) => `<div class="adv-card">
+        <div class="adv-head"><span class="adv-tag ${tags[b.tag] || ''}">${b.tag}</span><b class="adv-title">${esc(b.title)}</b>${advBuyBtn(c, b, b.buyLabel || b.title)}</div>
+        <p>${b.why}</p></div>`).join('')}
+      ${warn.map((w) => `<div class="adv-card note"><div class="adv-head"><span class="adv-tag">À savoir</span><b class="adv-title">${esc(w.title)}</b></div>
+        <p>Hors de ta carrière : chaque augmentation coûte <b>${w.cost} XP</b>, le double du prix normal. Fais plutôt monter ses compétences.</p></div>`).join('')}
+    </div>` : '';
+  if (!finish && !bestHtml && !c.career.name) return '';
+  return `<section class="card advisor">
+    <h2>Conseiller XP</h2>
+    <div class="adv-tip"><div class="adv-tip-h">Notre conseil</div><p>${advisorTip(c, plan, best)}</p></div>
+    ${finish}${bestHtml}
+    ${!c.career.name ? '<p class="small muted adv-note">Renseigne ta carrière pour savoir comment terminer ton échelon.</p>' : ''}
+  </section>`;
+}
+// Achète une suggestion : toutes les augmentations nécessaires, une par une (chacune annulable)
+function buyAdvice(c, it) {
+  if (it.kind === 'talent') { A.buyCareerTalent({ dataset: { entry: it.entry } }); return 'dialog'; }
+  let n = 0;
+  if (it.kind === 'char') {
+    const ch = c.chars[it.key]; const inC = R.charInCareer(c, it.key);
+    while ((+ch.advances || 0) < it.to) {
+      const cost = R.advanceCost('char', +ch.advances || 0, inC);
+      if (!spend(c, cost, `${it.key} +1 (→ ${R.charValue(c, it.key) + 1})${inC ? '' : ' hors carrière'}`, { type: 'char', key: it.key })) break;
+      ch.advances = (+ch.advances || 0) + 1; n++;
+    }
+  } else if (it.kind === 'skill') {
+    const s = c.skills.find((x) => x.id === it.skillId); if (!s) return 0;
+    const inC = R.skillInCareer(c, s);
+    while ((+s.advances || 0) < it.to) {
+      const cost = R.advanceCost('skill', +s.advances || 0, inC);
+      if (!spend(c, cost, `${R.skillLabel(s)} +1 (→ ${R.skillValue(c, s) + 1})${inC ? '' : ' hors carrière'}`, { type: 'skill', id: s.id })) break;
+      s.advances = (+s.advances || 0) + 1; n++;
+    }
+  }
+  return n;
+}
+
 // ---------- Progression ----------
 function viewProg(c) {
   const lvl = R.careerLevel(c);
@@ -758,6 +850,7 @@ function viewProg(c) {
           <button class="btn ${ui.levelUp ? 'ghost' : 'gold'}" style="flex:1" data-act="toggleLevelUp">${icon('star')} ${ui.levelUp ? 'Quitter la progression' : 'Mode progression'}</button>
         </div>
       </section>
+      ${viewAdvisor(c)}
       <section class="card">
         <h2>Carrière <button class="icon-btn h-act" data-act="editCareer" aria-label="Modifier">${icon('edit')}</button></h2>
         ${hasCareer ? `
@@ -2169,6 +2262,31 @@ const A = {
     if (spend(c, cost, `Talent ${t.name} (${(+t.times || 0) + 1}e fois)${inC ? '' : ' hors carrière'}`, { type: 'talent', name: t.name })) {
       t.times = (+t.times || 0) + 1; commit();
     }
+  },
+  // --- Conseiller XP ---
+  advBuy(el) {
+    const c = C(); const it = advisorItem(c, el.dataset.id);
+    if (!it) { render(); return; }
+    const n = buyAdvice(c, it);
+    if (n === 'dialog') return;
+    if (n) { commit(); toast(`${it.label || it.buyLabel || it.title} : ${n} augmentation${n > 1 ? 's' : ''} achetée${n > 1 ? 's' : ''}`); }
+  },
+  advBuyAll() {
+    const c = C(); const plan = R.finishLevelPlan(c, findTalentInfo);
+    if (!plan?.items.length) return;
+    if (plan.total > avail(c)) { toast(`Il te manque ${plan.total - avail(c)} XP`); return; }
+    const list = plan.items.map((it) => `<li>${esc(it.label)} · ${it.cost} XP</li>`).join('');
+    const talent = plan.items.find((it) => it.kind === 'talent');
+    openDialog({
+      title: 'Terminer l’échelon',
+      body: `<ul style="margin:0 0 8px;padding-left:1.2em">${list}</ul><div class="cost-line">Total : <b>${plan.total} XP</b></div>
+        <p class="small muted" style="margin:8px 0 0">Chaque augmentation est notée à part dans l’historique : le bouton ↶ les annule une par une.${talent ? ' Le talent se choisit ensuite dans la liste de ta carrière.' : ''}</p>`,
+      actions: [cancel, { label: `Acheter · ${plan.total} XP`, cls: 'gold', primary: true, onClick: () => {
+        for (const it of plan.items) if (it.kind !== 'talent') buyAdvice(c, it);
+        commit();
+        if (talent) setTimeout(() => buyAdvice(C(), talent), 0); else toast('Échelon terminé !');
+      } }],
+    });
   },
   undo() { undoLast(C()); },
   // Personnage déjà avancé : saisie directe de l'XP actuelle et dépensée (sans passer par l'historique)
