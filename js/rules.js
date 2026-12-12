@@ -313,14 +313,15 @@ export function weaponSkill(c, w) {
 // Atouts et défauts d'armes courants. « auto » = effet appliqué par le lanceur de dés ;
 // les autres sont rappelés dans le résultat. Résumés courts : voir le livre pour le détail.
 export const WEAPON_QUALITIES = [
-  // Liste de la version utilisée par le groupe. ⚙ seulement là où elle donne un chiffre (Précise, Défensive).
+  // Liste de la version utilisée par le groupe. ⚙ seulement là où elle donne un chiffre (Précise, Défensive, Empaleuse, Dévastatrice).
   // Atouts
   { name: 'Accélératrice', kind: 'atout', desc: "Maniement fluide : bonus aux tests liés à son utilisation, enchaînement d'actions facilité." },
   { name: 'Brisante', kind: 'atout', desc: 'Contre le matériel : dégâts accrus sur boucliers et armures, risque de les détériorer.' },
   { name: 'Perforante', kind: 'atout', aliases: ['Pénétrant', 'Pénétrante'], desc: "Pénètre les défenses : les DR ou l'impact permettent d'ignorer une partie des PA de la cible." },
   { name: 'Impact', kind: 'atout', aliases: ['Percutante'], desc: 'Arme lourde : dégâts supplémentaires ou dégâts de base bonifiés quand elle touche lourdement.' },
   { name: 'Précise', kind: 'atout', auto: 'acc10', aliases: ['Minutieux', 'Minutieuse', 'Accurate'], desc: "+10 aux tests d'attaque ou de tir : arme bien balancée, facile à viser." },
-  { name: 'Empaleuse', kind: 'atout', aliases: ['Empalé', 'Perforante (à distance)'], desc: "Estoc ou tir : des DR élevés transforment les dégâts en blessures graves ou traversent les obstacles mous." },
+  { name: 'Empaleuse', kind: 'atout', auto: 'impale', aliases: ['Empalé', 'Empalante', 'Impale', 'Perforante (à distance)'], desc: "Réussite critique aussi sur un jet d'attaque réussi qui tombe sur une dizaine (10, 20, 30…), en plus des doubles." },
+  { name: 'Dévastatrice', kind: 'atout', auto: 'damaging', aliases: ['Dévastateur', 'Damaging'], desc: "Pour les dégâts, au choix les DR obtenus ou le chiffre du dé des unités du jet d'attaque (0 = 10). L'appli prend le meilleur." },
   { name: 'Défensive', kind: 'atout', auto: 'parry10', aliases: ['Défensif'], desc: '+10 au test de Corps à corps quand tu pares avec cette arme.' },
   { name: 'Éreintante', kind: 'atout', aliases: ['Assommante', 'Contondante'], desc: "Neutralise sans tuer : facilite l'état Étourdi ou la fatigue chez la cible touchée." },
   { name: 'Piègeuse', kind: 'atout', aliases: ['Entravante', 'Enchevêtré'], desc: "Accroche une arme ou un membre (filet, fouet) : facilite l'état Enchevêtré." },
@@ -372,7 +373,8 @@ export const parryBonus = (w) => (hasQuality(w, 'parry10') ? 10 : 0);
 export const hasQuality = (w, auto) => parseQualities(w?.qualities).known.some((k) => k.q.auto === auto);
 
 // Résultat d'un test d100 : réussite, degrés de réussite (DR), critique sur un double
-export function rollResult(target, roll) {
+// Avec une arme Empaleuse, une réussite qui tombe sur une dizaine (10, 20… 90) est aussi critique.
+export function rollResult(target, roll, { impale = false } = {}) {
   const r = Math.min(100, Math.max(1, Math.round(roll)));
   const tens = (n) => Math.floor(Math.min(n, 100) / 10);
   let success = r <= target;
@@ -383,7 +385,20 @@ export function rollResult(target, roll) {
   if (!success && sl > 0) sl = 0;
   if (r <= 5 && sl < 1) sl = 1;
   const double = r < 100 && r % 11 === 0;
-  return { roll: r, target, success, sl, critical: double && success, fumble: (double || r === 100) && !success };
+  const impaleCrit = impale && success && !double && r < 100 && r % 10 === 0;
+  return { roll: r, target, success, sl, critical: (double || impaleCrit) && success, impaleCrit, fumble: (double || r === 100) && !success };
+}
+
+// Dé des unités d'un jet d100 (un 0 compte pour 10) : pour l'atout Dévastatrice
+export const unitsDie = (roll) => (Math.round(roll) % 10) || 10;
+
+// Bonus de dégâts d'une attaque réussie : les DR, ou le dé des unités si l'arme est Dévastatrice et que c'est mieux
+export function damageBonus(w, r) {
+  if (!hasQuality(w, 'damaging')) return { bonus: r.sl, how: `${r.sl} DR`, damaging: false };
+  const u = unitsDie(r.roll);
+  return u > r.sl
+    ? { bonus: u, how: `dé des unités ${u}`, alt: `plutôt que ${r.sl} DR`, damaging: true }
+    : { bonus: r.sl, how: `${r.sl} DR`, alt: `dé des unités : ${u}`, damaging: true };
 }
 
 // Localisation : on inverse les chiffres du jet (34 → 43)

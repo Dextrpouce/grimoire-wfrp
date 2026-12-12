@@ -3420,15 +3420,18 @@ function openRoll({ title, label, base, combat = false, weapon = null, parryWeap
       f.diff.addEventListener('change', showTarget);
       showTarget();
       const show = (roll) => {
-        const r = R.rollResult(target(), roll);
+        const r = R.rollResult(target(), roll, { impale: !!weapon && R.hasQuality(weapon, 'impale') });
         last = r;
         const notes = [];
+        if (r.impaleCrit) notes.push(`Empaleuse : ${r.roll} tombe sur une dizaine, critique`);
+        const db = weapon && r.success ? R.damageBonus(weapon, r) : null;
+        if (db?.damaging) notes.push(`Dévastatrice : ${db.how} (${db.alt})`);
         const verdict = r.critical ? 'Réussite critique !' : r.fumble ? 'Maladresse !' : r.success ? 'Réussite' : 'Échec';
         let extra = notes.length ? `<div class="roll-line q-auto">⚙ ${notes.map(esc).join(' · ')}</div>` : '';
         if (weapon && r.success) {
           const hit = R.hitLocation(r.roll);
           const d = R.weaponDamage(c, weapon);
-          const bonus = r.sl; const how = `${r.sl} DR`;
+          const bonus = db.bonus; const how = db.how;
           extra += `<div class="roll-line">Touché : <b>${hit.name}</b> <span class="muted">(${String(hit.n).padStart(2, '0')})</span></div>
             <div class="roll-line">Dégâts : <b>${d != null ? `${d + bonus}` : `${esc(weapon.damage)} + ${bonus}`}</b> <span class="muted">(${d != null ? `${d} + ${how}` : `arme + ${how}`}) — avant BE et PA de la cible</span></div>
             ${r.critical ? '<div class="roll-line"><b>Coup critique</b> : jet sur la table des blessures critiques.</div>' : ''}`;
