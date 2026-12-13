@@ -580,9 +580,9 @@ export function bestValueAdvice(c, findTalent, limit = 5) {
       why: `Ton Bonus de ${k} passe à ${bonus(v) + 1} : <b>${gain}</b>.` });
   }
 
-  // 3. Compétence d'arme ou caractéristique ? (la compétence d'arme la plus avancée)
+  // 3. Compétence d'arme ou caractéristique ? (l'arme principale : la compétence d'arme la plus haute)
   const weapon = c.skills.filter((s) => /^(projectiles|corps a corps)/.test(norm(s.name)) && skillInCareer(c, s) && (+s.advances || 0) > 0)
-    .sort((a, b) => (+b.advances || 0) - (+a.advances || 0))[0];
+    .sort((a, b) => skillValue(c, b) - skillValue(c, a) || (+b.advances || 0) - (+a.advances || 0))[0];
   if (weapon) {
     const sCost = advanceCost('skill', +weapon.advances || 0, true);
     const inC = charInCareer(c, weapon.char);
