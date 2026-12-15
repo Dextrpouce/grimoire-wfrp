@@ -2752,9 +2752,17 @@ const A = {
           <button type="button" class="btn gold" id="iRoll" style="flex:1">${icon('die')} Lancer 1d10</button>
           <input type="number" inputmode="numeric" name="die" min="1" max="10" placeholder="ou mon dé" style="width:110px">
           <button type="button" class="btn ghost" id="iManual">OK</button>
-        </div>`,
+        </div>
+        <div id="iResult" style="margin-top:10px"></div>`,
       onOpen: (f) => {
-        f.querySelector('#iRoll').onclick = () => { save(1 + Math.floor(Math.random() * 10)); dlg.close(); };
+        f.querySelector('#iRoll').onclick = () => {
+          const die = 1 + Math.floor(Math.random() * 10);
+          const box = (n, txt, cls) => `<div class="roll-res ${cls}"><div class="roll-die">${n}</div><div class="roll-verdict ${cls === 'rolling' ? 'muted' : ''}">${txt}</div></div>`;
+          suspense(f.querySelector('#iResult'), () => box(1 + Math.floor(Math.random() * 10), 'Le dé roule…', 'rolling'), () => {
+            f.querySelector('#iResult').innerHTML = box(die, `Initiative : ${ib.total + die}`, 'ok');
+            setTimeout(() => { save(die); dlg.close(); }, 900);
+          }, 900);
+        };
         f.querySelector('#iManual').onclick = () => {
           const d = num(f.die.value);
           if (d < 1 || d > 10) { toast('Entre un dé de 1 à 10'); return; }
@@ -3479,6 +3487,32 @@ function purifyEffect(c) {
   setTimeout(close, 3400);
 }
 
+// ---------- Suspense : le dé roule, ralentit, puis s'arrête ----------
+// frame() rend une image du dé qui roule ; done() affiche le vrai résultat. Rien ne se passe pendant le roulement si on retouche.
+let rolling = false;
+function suspense(el, frame, done, ms = 1100) {
+  if (rolling) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { done(); return; }
+  rolling = true;
+  const t0 = performance.now();
+  let delay = 45;
+  const tick = () => {
+    if (!el.isConnected) { rolling = false; return; }
+    if (performance.now() - t0 >= ms) {
+      rolling = false;
+      navigator.vibrate?.(35);
+      done();
+      return;
+    }
+    el.innerHTML = frame();
+    delay *= 1.18; // de plus en plus lent
+    setTimeout(tick, delay);
+  };
+  tick();
+}
+const d100Text = (n) => (n === 100 ? '00' : String(n).padStart(2, '0'));
+const rollingD100 = () => `<div class="roll-res rolling"><div class="roll-die">${d100Text(1 + Math.floor(Math.random() * 100))}</div><div class="roll-verdict muted">Les dés roulent…</div></div>`;
+
 // ---------- Lanceur de dés ----------
 function openRoll({ title, label, base, combat = false, weapon = null, parryWeapon = null, spell = null, channel = false }) {
   const c = C();
@@ -3564,15 +3598,19 @@ function openRoll({ title, label, base, combat = false, weapon = null, parryWeap
           </div>`;
         f.querySelector('#rFortune')?.addEventListener('click', () => {
           c.fate.fortune = Math.max(0, (+c.fate.fortune || 0) - 1); commit(false);
-          show(1 + Math.floor(Math.random() * 100));
           toast('Relance : 1 point de Chance dépensé');
+          const roll = 1 + Math.floor(Math.random() * 100);
+          suspense(f.querySelector('#rResult'), rollingD100, () => show(roll));
         });
         f.querySelector('#rAdv')?.addEventListener('click', (e) => {
           c.health.advantage = (+c.health.advantage || 0) + 1; commit(false);
           e.target.disabled = true; e.target.textContent = `Avantage : ${c.health.advantage}`;
         });
       };
-      f.querySelector('#rRandom').addEventListener('click', () => show(1 + Math.floor(Math.random() * 100)));
+      f.querySelector('#rRandom').addEventListener('click', () => {
+        const roll = 1 + Math.floor(Math.random() * 100);
+        suspense(f.querySelector('#rResult'), rollingD100, () => show(roll));
+      });
       f.querySelector('#rManual').addEventListener('click', () => {
         const v = num(f.manual.value);
         if (v < 1 || v > 100) { toast('Entre un jet de 1 à 100'); return; }
@@ -3610,17 +3648,25 @@ function openDice({ title = 'Lancer des dés', formula = '', heal = false, item 
         const out = f.querySelector('#dResult');
         if (!r) { out.innerHTML = '<p class="small" style="color:var(--blood)">Formule non reconnue : écris par exemple <b>1d6+1</b> ou <b>2d10</b>.</p>'; return; }
         localStorage.setItem('whfrp4.dice', r.formula);
-        const faces = r.parts.map((p, i) => {
+        const faces = (r) => r.parts.map((p, i) => {
           const sign = i === 0 ? (p.sign < 0 || p.value < 0 ? '−' : '') : (p.sign < 0 || p.value < 0 ? '−' : '+');
           if (!p.sides) return `<span class="d-op">${sign}</span><span class="d-mod">${Math.abs(p.value)}</span>`;
           return `${sign ? `<span class="d-op">${sign}</span>` : ''}${p.values.map((v) => `<span class="d-face" title="d${p.sides}">${v}<small>d${p.sides}</small></span>`).join('')}`;
         }).join('');
+        const frame = () => {
+          const fake = R.rollDice(r.formula);
+          return `<div class="dice-res rolling"><div class="roll-die">${fake.total}</div><div><div class="roll-verdict muted">${esc(r.formula)}</div><div class="d-faces">${faces(fake)}</div></div></div>`;
+        };
+        suspense(out, frame, () => reveal(r, faces));
+      };
+      const reveal = (r, faces) => {
+        const out = f.querySelector('#dResult');
         const max = R.maxWounds(c);
         const cur = Math.min(c.health.wounds ?? max, max);
         const gain = Math.max(0, Math.min(r.total, max - cur));
         out.innerHTML = `<div class="dice-res">
             <div class="roll-die">${r.total}</div>
-            <div><div class="roll-verdict">${esc(r.formula)}</div><div class="d-faces">${faces}</div></div>
+            <div><div class="roll-verdict">${esc(r.formula)}</div><div class="d-faces">${faces(r)}</div></div>
           </div>
           ${f.heal.checked ? `<div class="row" style="margin-top:10px;flex-wrap:wrap">
             <button type="button" class="btn green small" id="dHeal" ${gain ? '' : 'disabled'}>${gain ? `Soigner +${gain} Blessures` : 'Blessures déjà au maximum'}</button>

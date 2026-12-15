@@ -889,3 +889,10 @@ textarea.pz-text { flex: 1; resize: none; }
 .d-op { font-weight: 700; }
 .d-mod { font-family: var(--font-title); font-weight: 900; font-size: 18px; }
 .item-die { color: var(--blood); flex: none; }
+/* Suspense : le dé roule */
+@keyframes tumble { 0% { transform: rotate(-9deg) scale(.96); } 50% { transform: rotate(8deg) scale(1.04); } 100% { transform: rotate(-9deg) scale(.96); } }
+.rolling { border-color: var(--line) !important; background: rgba(60, 40, 22, .06) !important; animation: none; }
+.rolling .roll-die, .rolling .d-face { animation: tumble .22s linear infinite; }
+.rolling .d-face:nth-child(even) { animation-direction: reverse; }
+.roll-res:not(.rolling) .roll-die, .dice-res:not(.rolling) .roll-die { animation: land .35s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes land { 0% { transform: scale(1.35); } 100% { transform: scale(1); } }
