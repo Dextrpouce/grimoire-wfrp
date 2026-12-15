@@ -732,3 +732,42 @@ export function upgradeCharacter(c) {
   if (c.career?.levels) addCareerSkills(c);
   return c;
 }
+
+// ---------- Jets de dés libres (1d6+1, 2d10, d100…) ----------
+// Formule : termes « NdX » et nombres, séparés par + ou −. Renvoie null si la formule est invalide.
+export function parseDice(text) {
+  const s = String(text || '').toLowerCase().replace(/\s+/g, '').replace(/−/g, '-');
+  if (!s || !/^[+-]?(\d*d\d+|\d+)([+-](\d*d\d+|\d+))*$/.test(s)) return null;
+  const terms = [];
+  for (const [, sign, body] of s.matchAll(/([+-]?)(\d*d\d+|\d+)/g)) {
+    const k = sign === '-' ? -1 : 1;
+    const m = body.match(/^(\d*)d(\d+)$/);
+    if (m) {
+      const n = m[1] === '' ? 1 : +m[1]; const sides = +m[2];
+      if (n < 1 || n > 50 || sides < 2 || sides > 1000) return null;
+      terms.push({ n, sides, sign: k });
+    } else terms.push({ value: +body * k });
+  }
+  return terms.some((t) => t.sides) ? terms : null;
+}
+
+// Première formule de dés trouvée dans un texte (« soigne 1d10 + 1 Blessures » → « 1d10+1 »)
+export function findDice(text) {
+  const m = String(text || '').match(/\b\d*\s*[dD]\s*\d+(\s*[+\-−]\s*(\d*\s*[dD]\s*\d+|\d+)\b)*/);
+  if (!m) return null;
+  const f = m[0].replace(/\s+/g, '').replace(/−/g, '-').toLowerCase();
+  return parseDice(f) ? f : null;
+}
+
+export function rollDice(formula, rnd = Math.random) {
+  const terms = parseDice(formula);
+  if (!terms) return null;
+  let total = 0;
+  const parts = terms.map((t) => {
+    if (!t.sides) { total += t.value; return { value: t.value }; }
+    const values = Array.from({ length: t.n }, () => 1 + Math.floor(rnd() * t.sides));
+    total += t.sign * values.reduce((a, b) => a + b, 0);
+    return { ...t, values };
+  });
+  return { formula: String(formula).toLowerCase().replace(/\s+/g, ''), parts, total };
+}

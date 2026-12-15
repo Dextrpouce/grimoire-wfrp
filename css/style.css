@@ -404,6 +404,10 @@ label.chip:has(input:checked) { background: var(--blood); color: #fbe9d3; border
 .atk-die svg { width: 24px; height: 24px; }
 .stat.roll { cursor: pointer; border-color: rgba(201, 154, 62, .7); }
 .stat.roll:active { background: rgba(201, 154, 62, .25); }
+/* Case modifiable (ex. « Autre » des Blessures) : teinte dorée pour montrer qu'on peut la toucher */
+.stat.edit { background: rgba(201, 154, 62, .18); border-color: var(--gold); }
+.stat.edit .sk, .stat.edit .sv { color: #8a6420; }
+.stat.edit:hover { background: rgba(201, 154, 62, .3); }
 
 .roll-target { text-align: center; font-family: var(--font-title); font-size: 16px; }
 .roll-target b { font-size: 26px; color: var(--blood); }
@@ -875,3 +879,13 @@ textarea.pz-text { flex: 1; resize: none; }
 .spell-warn { color: #8a2a1a; margin: 4px 0 0; }
 .spell-count { padding: 8px 10px; margin-bottom: 10px; border-radius: 10px; background: rgba(255, 255, 255, .22); border: 1px solid var(--line); font-size: 14px; line-height: 1.5; }
 .grim-title { display: flex; align-items: center; gap: 6px; margin: 16px 0 4px; font-size: 16px; }
+/* Autres dés */
+.dice-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.dice-presets .chip small { opacity: .7; margin-left: 2px; }
+.dice-res { display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: 12px; border: 2px solid var(--gold); background: rgba(184, 137, 47, .1); animation: pop .25s ease-out; }
+.d-faces { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 6px; }
+.d-face { display: inline-grid; place-items: center; min-width: 34px; height: 34px; padding: 0 4px; border-radius: 8px; background: var(--ink); color: var(--gold-hi); font-family: var(--font-title); font-weight: 900; font-size: 16px; line-height: 1; }
+.d-face small { font-size: 9px; font-weight: 400; opacity: .7; }
+.d-op { font-weight: 700; }
+.d-mod { font-family: var(--font-title); font-weight: 900; font-size: 18px; }
+.item-die { color: var(--blood); flex: none; }

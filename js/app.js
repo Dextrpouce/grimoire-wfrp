@@ -558,7 +558,7 @@ function viewSante(c) {
         ${attacks}
         ${tg.general.length ? `<div class="tal-general"><span class="flabel">Général</span>${talentTags(c, tg.general)}</div>` : ''}
         ${tg.defense.length ? `<div class="tal-general"><span class="flabel">Défense</span>${talentTags(c, tg.defense)}</div>` : ''}
-        <div class="add-row"><button class="btn ghost small" data-act="rollFree">${icon('die')} Autre test</button></div>
+        <div class="add-row"><button class="btn ghost small" data-act="rollFree">${icon('die')} Autre test</button><button class="btn ghost small" data-act="rollDice">${icon('die')} Autres dés</button></div>
         <p class="small muted" style="margin:8px 0 0">Touche une attaque, ou Esquive, Parade et Initiative dans la barre du haut, pour lancer les dés. Touche une pastille ★ pour voir l'effet d'un talent. Gère tes armes dans l'onglet Sac.</p>
       </section>
     </div>
@@ -580,7 +580,7 @@ function viewSante(c) {
           <div class="stat"><div class="sk">BE×2</div><div class="sv">${wb.tb2}</div></div>
           <div class="stat"><div class="sk">BFM</div><div class="sv">${wb.wpb}</div></div>
           <div class="stat"><div class="sk">Robuste</div><div class="sv">${wb.hardy}</div></div>
-          <div class="stat" data-act="woundsExtra" role="button"><div class="sk">Autre +</div><div class="sv">${wb.extra}</div></div>
+          <div class="stat roll edit" data-act="woundsExtra" role="button" tabindex="0" aria-label="Autre bonus de Blessures : modifier"><div class="sk">Autre</div><div class="sv">${wb.extra}</div></div>
         </div>
       </section>
       <section class="card">
@@ -710,6 +710,7 @@ function viewSac(c) {
     <span class="li-main" data-act="editArmour" data-i="${i}" role="button"><div class="li-title">${esc(a.name)} <span class="badge soft">${a.ap || 0} PA</span></div>
     <div class="li-sub">${(a.locations || []).map((k) => R.LOCATIONS.find((l) => l.key === k)?.name).filter(Boolean).join(', ') || 'Aucune localisation'}${a.enc ? ` · Enc ${a.enc}` : ''}</div>${qualityTags(a, R.ARMOUR_QUALITIES)}</span></div>`).join('') || '<div class="empty">Aucune armure.</div>';
   const items = c.items.map((it, i) => `<div class="list-item"><span class="li-main" data-act="editItem" data-i="${i}" role="button"><div class="li-title">${esc(it.name)}</div><div class="li-sub">${it.enc ? `Enc ${it.enc}` : ''}${it.notes ? ` ${esc(it.notes)}` : ''}</div></span>
+    ${R.findDice(`${it.name} ${it.notes || ''}`) ? `<button class="icon-btn item-die" data-act="rollItem" data-i="${i}" aria-label="Lancer ${R.findDice(`${it.name} ${it.notes || ''}`)}">${icon('die')}</button>` : ''}
     <span class="qty"><button data-act="qty" data-i="${i}" data-d="-1">−</button><span>${it.qty ?? 1}</span><button data-act="qty" data-i="${i}" data-d="1">+</button></span></div>`).join('') || '<div class="empty">Le sac est vide.</div>';
 
   return `<div class="grid two">
@@ -2572,6 +2573,13 @@ const A = {
     const c = C(); const k = el.dataset.k;
     openRoll({ title: R.CHARS.find((x) => x.key === k).name, label: k, base: R.charValue(c, k), combat: k === 'I' });
   },
+  rollDice() { openDice(); },
+  rollItem(el) {
+    const c = C(); const i = +el.dataset.i; const it = c.items[i];
+    if (!it) return;
+    const text = `${it.name} ${it.notes || ''}`;
+    openDice({ title: it.name, formula: R.findDice(text) || '', heal: isHealing(text), item: isHealing(text) ? i : -1 });
+  },
   rollFree() {
     const c = C();
     const opts = [...R.CHARS.map((x) => [`c:${x.key}`, `${x.key} — ${R.charValue(c, x.key)}`]),
@@ -3570,6 +3578,72 @@ function openRoll({ title, label, base, combat = false, weapon = null, parryWeap
         if (v < 1 || v > 100) { toast('Entre un jet de 1 à 100'); return; }
         show(v);
       });
+    },
+    actions: [{ label: 'Fermer', cls: 'ghost', onClick: () => { render(); } }],
+  });
+}
+
+// ---------- Autres dés : formule libre (1d6+1, 2d10…), soins des potions ----------
+const DICE_PRESETS = [['1d6', '1d6'], ['1d10', '1d10'], ['2d10', '2d10'], ['1d100', '1d100'],
+  ['1d6+1', 'Potion de soins'], ['1d10+1', 'Potion de soins supérieure']];
+const isHealing = (text) => /soin|soign|gu[ée]ri|heal/i.test(text || '');
+// heal : propose d'ajouter le total aux Blessures ; item : index de l'objet du Sac à consommer
+function openDice({ title = 'Lancer des dés', formula = '', heal = false, item = -1 } = {}) {
+  const c = C();
+  const start = formula || localStorage.getItem('whfrp4.dice') || '1d10';
+  openDialog({
+    title,
+    body: `<div class="field full"><label>Formule (ex. 1d6+1, 2d10, 1d100)</label>
+        <input name="formula" value="${esc(start)}" autocapitalize="off" spellcheck="false"></div>
+      <div class="dice-presets">${DICE_PRESETS.map(([f, l]) => `<button type="button" class="chip" data-f="${f}">${l === f ? f : `${esc(l)} <small>${f}</small>`}</button>`).join('')}</div>
+      <label class="row small" style="margin:10px 0 0"><input type="checkbox" name="heal" ${heal ? 'checked' : ''} style="width:auto"> Soin : ajouter le résultat aux Blessures</label>
+      <button type="button" class="btn gold block" id="dRoll" style="margin:12px 0 10px">${icon('die')} Lancer</button>
+      <div id="dResult"></div>`,
+    onOpen: (f) => {
+      f.querySelectorAll('.dice-presets [data-f]').forEach((b) => b.addEventListener('click', () => {
+        f.formula.value = b.dataset.f;
+        if (b.textContent.includes('Potion')) f.heal.checked = true;
+        roll();
+      }));
+      const roll = () => {
+        const r = R.rollDice(f.formula.value);
+        const out = f.querySelector('#dResult');
+        if (!r) { out.innerHTML = '<p class="small" style="color:var(--blood)">Formule non reconnue : écris par exemple <b>1d6+1</b> ou <b>2d10</b>.</p>'; return; }
+        localStorage.setItem('whfrp4.dice', r.formula);
+        const faces = r.parts.map((p, i) => {
+          const sign = i === 0 ? (p.sign < 0 || p.value < 0 ? '−' : '') : (p.sign < 0 || p.value < 0 ? '−' : '+');
+          if (!p.sides) return `<span class="d-op">${sign}</span><span class="d-mod">${Math.abs(p.value)}</span>`;
+          return `${sign ? `<span class="d-op">${sign}</span>` : ''}${p.values.map((v) => `<span class="d-face" title="d${p.sides}">${v}<small>d${p.sides}</small></span>`).join('')}`;
+        }).join('');
+        const max = R.maxWounds(c);
+        const cur = Math.min(c.health.wounds ?? max, max);
+        const gain = Math.max(0, Math.min(r.total, max - cur));
+        out.innerHTML = `<div class="dice-res">
+            <div class="roll-die">${r.total}</div>
+            <div><div class="roll-verdict">${esc(r.formula)}</div><div class="d-faces">${faces}</div></div>
+          </div>
+          ${f.heal.checked ? `<div class="row" style="margin-top:10px;flex-wrap:wrap">
+            <button type="button" class="btn green small" id="dHeal" ${gain ? '' : 'disabled'}>${gain ? `Soigner +${gain} Blessures` : 'Blessures déjà au maximum'}</button>
+            <span class="small muted">${cur} → ${cur + gain} / ${max}${gain < r.total && gain ? ' (plafonné au maximum)' : ''}</span>
+          </div>` : ''}`;
+        out.querySelector('#dHeal')?.addEventListener('click', (e) => {
+          c.health.wounds = cur + gain;
+          let used = '';
+          const it = c.items[item];
+          if (it) {
+            it.qty = (it.qty ?? 1) - 1;
+            used = it.qty > 0 ? ` · ${it.name} : reste ${it.qty}` : ` · plus de ${it.name}`;
+            if (it.qty <= 0) c.items.splice(item, 1);
+            item = -1;
+          }
+          commit(false);
+          e.target.disabled = true; e.target.textContent = `+${gain} Blessures`;
+          toast(`+${gain} Blessures (${c.health.wounds}/${max})${used}`);
+        });
+      };
+      f.querySelector('#dRoll').addEventListener('click', roll);
+      f.formula.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); roll(); } });
+      if (formula) roll();
     },
     actions: [{ label: 'Fermer', cls: 'ghost', onClick: () => { render(); } }],
   });
