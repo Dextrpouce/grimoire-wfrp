@@ -1118,7 +1118,7 @@ function spellCard(c, sp, i) {
   const prayer = isPrayer(sp);
   const learned = R.spellLearned(sp);
   const focus = +c.magicFocus || 0;
-  const cn = R.spellCN(sp);
+  const cn = R.spellCastCN(sp);
   const left = Math.max(0, cn - focus);
   const cost = R.spellCost(c, R.spellKind(sp));
   let btn;
@@ -1129,6 +1129,8 @@ function spellCard(c, sp, i) {
       : `<span class="cost-na" title="Il te manque ${cost - avail(c)} XP">${icon('plus')}${cost}</span>`;
   } else if (isFree()) btn = `<button class="btn small ghost" data-act="markLearned" data-i="${i}">${icon('check')} Appris</button>`;
   else btn = `<span class="small muted">${cost} XP</span>`;
+  // Sort du grimoire : on peut le lancer quand même, NI doublé
+  if (!learned) btn = `<span class="spell-btns"><button class="btn small ghost" data-act="castSpell" data-i="${i}" title="Pas appris : NI doublé">${icon('wand')} Lancer · NI ${cn}</button>${btn}</span>`;
   const warn = !learned && R.spellWarning(c, sp);
   return `<div class="spell-card ${prayer ? 'prayer' : ''} ${learned ? '' : 'unlearned'}">
       <div class="spell-head">
@@ -1137,7 +1139,7 @@ function spellCard(c, sp, i) {
         ${btn}
       </div>
       ${warn ? `<div class="small spell-warn">⚠ ${esc(warn)}</div>` : ''}
-      <div class="spell-meta">${spellMeta(c, sp).map(esc).join(' · ')}${learned && !prayer && cn ? ` · <b>${focus ? `NI restant ${left}` : `NI ${cn}`}</b>` : ''}</div>
+      <div class="spell-meta">${spellMeta(c, sp).map(esc).join(' · ')}${!prayer && cn ? ` · <b>${focus ? `NI restant ${left}` : `NI ${cn}`}</b>${learned ? '' : ' <span class="muted">(doublé, pas appris)</span>'}` : ''}</div>
       ${spellFxTags(c, sp)}
       ${sp.effect ? `<div class="spell-eff">${esc(sp.effect)}</div>` : ''}
       ${store.spellDiffers(sp) ? `<button class="btn ghost small spell-relib" data-act="spellFromLib" data-i="${i}">${icon('library')} Reprendre de la bibliothèque</button>` : ''}
@@ -1236,7 +1238,7 @@ function viewMagie(c) {
       ${spellCounters(c)}
       ${spells}
       ${grimIdx.length ? `<h3 class="grim-title">${icon('library')} Grimoire · à apprendre</h3>
-      <p class="small muted" style="margin:0 0 8px">Sorts que ${esc(c.name)} a sous la main (grimoire, maître…) sans savoir encore les lancer. ${grimHelp}</p>
+      <p class="small muted" style="margin:0 0 8px">Sorts que ${esc(c.name)} a sous la main (grimoire, maître…) sans les avoir encore appris : il peut les lancer en lisant le grimoire, avec un <b>NI doublé</b>. ${grimHelp}</p>
       ${grimIdx.map((i) => spellCard(c, c.spells[i], i)).join('')}` : ''}
       <div class="add-row"><button class="btn ghost small" data-act="editSpell" data-i="-1">${icon('plus')} Sort / prière</button>${store.spells().length ? `<button class="btn ghost small" data-act="openSpellLib">${icon('library')} Parcourir la bibliothèque</button>` : ''}</div>
     </section>
@@ -2694,7 +2696,6 @@ const A = {
   castSpell(el) {
     const c = C(); const sp = c.spells[+el.dataset.i];
     if (!sp) return;
-    if (!R.spellLearned(sp)) { toast(`${sp.name} n’est pas encore appris`); return; }
     const prayer = isPrayer(sp);
     const ms = R.magicSkills(c);
     const sk = prayer ? ms.pray : ms.cast;
@@ -2703,7 +2704,8 @@ const A = {
       title: `${prayer ? 'Prière' : 'Sort'} : ${sp.name}`,
       label: sk ? R.skillLabel(sk) : `${key} (sans ${prayer ? 'Prière' : 'Langue (Magick)'})`,
       base: sk ? R.skillValue(c, sk) : R.charValue(c, key),
-      spell: { ...sp, prayer, cn: R.spellCN(sp) },
+      // Pas encore appris : lancé depuis le grimoire, NI doublé
+      spell: { ...sp, prayer, cn: R.spellCastCN(sp), baseCN: R.spellCN(sp), doubled: !R.spellLearned(sp) },
     });
   },
   learnSpell(el) {
@@ -3663,7 +3665,7 @@ function tickActive(c, pick) {
 function castResultHtml(c, spell, r, o) {
   const fx = R.spellEffects(spell);
   const lines = [];
-  lines.push(`<div class="roll-line spell-out ${o.cast ? 'ok' : 'ko'}">${o.cast ? '✨ <b>Le sort est lancé !</b>' : '<b>Le sort ne part pas.</b>'} <span class="muted">(NI ${spell.cn}${o.focus ? ` − ${o.focus} focalisés = ${o.need}` : ''}, DR ${r.sl})</span></div>`);
+  lines.push(`<div class="roll-line spell-out ${o.cast ? 'ok' : 'ko'}">${o.cast ? '✨ <b>Le sort est lancé !</b>' : '<b>Le sort ne part pas.</b>'} <span class="muted">(NI ${spell.doubled ? `${spell.baseCN} × 2 (pas appris) = ${spell.cn}` : spell.cn}${o.focus ? ` − ${o.focus} focalisés = ${o.need}` : ''}, DR ${r.sl})</span></div>`);
   if (o.critical) {
     lines.push(`<div class="roll-line spell-crit"><b>Incantation critique !</b>${o.short ? ' Les DR ne suffisaient pas : « Pleine puissance » le lance quand même.' : ''} Choisis un effet :
       <ul class="crit-list">${R.CRITICAL_CAST.map((x) => `<li><b>${esc(x.name)}</b> — ${esc(x.desc)}</li>`).join('')}</ul></div>`);

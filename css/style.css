@@ -920,3 +920,4 @@ textarea.pz-text { flex: 1; resize: none; }
 .miscast-res { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
 .miscast-res .roll-die { flex: none; }
 .spell-relib { margin-top: 8px; }
+.spell-btns { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }

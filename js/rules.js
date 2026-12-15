@@ -267,6 +267,8 @@ export function spellKind(sp) {
 }
 // Un sort sans indication (fiches anciennes) est considéré comme appris ; les prières sont toujours connues
 export const spellLearned = (sp) => spellKind(sp) === 'prayer' || sp.learned !== false;
+// NI pour lancer le sort : doublé tant que le sort n'est pas appris (lu dans le grimoire)
+export const spellCastCN = (sp) => spellCN(sp) * (spellLearned(sp) ? 1 : 2);
 export const learnedCount = (c, kind) => (c.spells || []).filter((sp) => spellKind(sp) === kind && spellLearned(sp)).length;
 // Coût d'apprentissage (v4) : 50 XP (mineur) ou 100 XP (Arcanes / domaine),
 // augmenté de ce montant chaque fois que le personnage connaît un nouveau « paquet » de sorts égal à son Bonus de FM
