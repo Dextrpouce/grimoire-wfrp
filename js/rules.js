@@ -255,6 +255,45 @@ export function isCaster(c) {
   if ((c.talents || []).some((t) => +t.times > 0 && MAGIC_TALENTS.test(norm(t.name)))) return true;
   return (c.skills || []).some((s) => +s.advances > 0 && (/^(focalisation|priere)$/.test(norm(s.name)) || (norm(s.name) === 'langue' && /magick|magie/.test(norm(s.spec)))));
 }
+// ---------- Sorts : grimoire et sorts appris ----------
+// Nature d'un sort : prière (bénédiction, miracle), sort mineur, ou sort des Arcanes / d'un domaine
+export function spellKind(sp) {
+  const s = norm(`${sp.lore || ''} ${sp.name || ''}`);
+  if (/benediction|miracle|priere|divin|\bculte\b/.test(s)) return 'prayer';
+  if (/mineur|petty/.test(norm(sp.lore))) return 'petty';
+  return 'arcane';
+}
+// Un sort sans indication (fiches anciennes) est considéré comme appris ; les prières sont toujours connues
+export const spellLearned = (sp) => spellKind(sp) === 'prayer' || sp.learned !== false;
+export const learnedCount = (c, kind) => (c.spells || []).filter((sp) => spellKind(sp) === kind && spellLearned(sp)).length;
+// Coût d'apprentissage (v4) : 50 XP (mineur) ou 100 XP (Arcanes / domaine),
+// augmenté de ce montant chaque fois que le personnage connaît un nouveau « paquet » de sorts égal à son Bonus de FM
+export const SPELL_BASE_COST = { petty: 50, arcane: 100 };
+export function spellCost(c, kind) {
+  const base = SPELL_BASE_COST[kind];
+  if (!base) return 0;
+  const wpb = Math.max(1, charBonus(c, 'FM'));
+  return base * (1 + Math.floor(learnedCount(c, kind) / wpb));
+}
+// Domaines ouverts par « Magie des Arcanes (Feu) » / « Arcane Magic (Fire) »
+export function arcaneLores(c) {
+  return (c.talents || []).filter((t) => +t.times > 0 && /^(magie des arcanes|arcane magic)\b/.test(norm(t.name)))
+    .map((t) => norm(t.name).match(/\((.*)\)/)?.[1]?.trim()).filter(Boolean);
+}
+const hasTalent = (c, re) => (c.talents || []).some((t) => +t.times > 0 && re.test(norm(t.name)));
+// Le personnage peut-il apprendre ce sort ? Renvoie un avertissement (texte) ou null
+export function spellWarning(c, sp) {
+  const kind = spellKind(sp);
+  if (kind === 'prayer') return null;
+  if (kind === 'petty') return hasTalent(c, /^(magie mineure|petty magic)\b/) || hasTalent(c, /^(magie des arcanes|arcane magic)\b/) ? null : 'Il faut le talent Magie mineure.';
+  if (!hasTalent(c, /^(magie des arcanes|arcane magic)\b/)) return 'Il faut le talent Magie des Arcanes.';
+  const lore = norm(sp.lore);
+  if (!lore || /arcane/.test(lore)) return null; // sorts des Arcanes généraux : ouverts à tous les sorciers
+  const lores = arcaneLores(c);
+  if (!lores.length || lores.some((l) => lore.includes(l) || l.includes(lore))) return null;
+  return `Hors de ton domaine (${lores.join(', ')}).`;
+}
+
 // Compétences de magie du personnage (null si absente)
 export function magicSkills(c) {
   const find = (fn) => (c.skills || []).find(fn) || null;

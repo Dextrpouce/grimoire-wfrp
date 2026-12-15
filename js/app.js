@@ -307,6 +307,7 @@ function undoLast(c) {
       const i = c.talents.findIndex((t) => R.norm(t.name) === R.norm(u.name));
       if (i >= 0) { c.talents[i].times--; if (c.talents[i].times <= 0) c.talents.splice(i, 1); }
     }
+    if (u.type === 'spell') { const sp = c.spells.find((x) => R.norm(x.name) === R.norm(u.name)); if (sp) sp.learned = false; }
     if (u.type === 'level') c.career.level = u.prev;
     if (u.type === 'career') { c.career = u.prevCareer; c.careerHistory.pop(); if ('prevClass' in u) c.className = u.prevClass; }
   }
@@ -1077,7 +1078,10 @@ function viewBiblio(c) {
     list = Object.keys(groups).sort((a, b) => order(a).localeCompare(order(b), 'fr')).map((g) => `<div class="lib-group" data-group><h3>${esc(g)}</h3>${groups[g].map((s) => `
       <div class="list-item" data-act="openSpellInfo" data-id="${esc(s.id)}" ${searchRow([s.name, s.lore, s.desc].join(' '))} role="button">
         <span class="badge" title="NI">${esc(s.cn || '–')}</span>
-        <span class="li-main"><div class="li-title">${esc(s.name)}${c.spells.some((x) => R.norm(x.name) === R.norm(s.name)) ? ' <span class="tal">✓</span>' : ''}</div><div class="li-sub">${esc(s.desc || '')}</div></span>
+        <span class="li-main"><div class="li-title">${esc(s.name)}${(() => {
+          const mine = c.spells.find((x) => R.norm(x.name) === R.norm(s.name));
+          return !mine ? '' : R.spellLearned(mine) ? ' <span class="tal">✓</span>' : ' <span class="tal" title="Dans le grimoire, pas encore appris">📖</span>';
+        })()}</div><div class="li-sub">${esc(s.desc || '')}</div></span>
       </div>`).join('')}</div>`).join('') || '<div class="empty">Aucun sort. Importe un fichier de sorts via Menu ⋮ > Importer.</div>';
   }
   const labels = { careers: 'Carrières', talents: 'Talents', spells: 'Sorts' };
@@ -1086,7 +1090,7 @@ function viewBiblio(c) {
     <div class="level-tabs">${Object.keys(labels).map((k) => `<button class="chip ${tab === k ? 'on' : ''}" data-act="libTab" data-t="${k}">${labels[k]} <small>${counts[k]}</small></button>`).join('')}</div>
     ${tab !== 'careers' ? `<input type="search" id="libSearch" placeholder="Rechercher…" style="margin-bottom:8px" value="${esc(ui.libSearch || '')}">` : ''}
     <div id="libList">${list}</div>
-    <p class="small muted" style="margin:10px 0 0">Partagée avec tes camarades. ✓ = déjà sur la fiche de ${esc(c.name)}.${store.userUid ? '' : ' <b>Connecte-toi (nuage) pour voir les ajouts des autres.</b>'} Pour en ajouter : Menu ⋮ > Importer.</p>
+    <p class="small muted" style="margin:10px 0 0">Partagée avec tes camarades. ✓ = déjà sur la fiche de ${esc(c.name)}${tab === 'spells' ? ', 📖 = dans son grimoire, pas encore appris' : ''}.${store.userUid ? '' : ' <b>Connecte-toi (nuage) pour voir les ajouts des autres.</b>'} Pour en ajouter : Menu ⋮ > Importer.</p>
   </section>`;
 }
 
@@ -1097,7 +1101,43 @@ function filterLib(q) {
 }
 
 // ---------- Magie : sorts et prières (lanceurs de sorts et prêtres seulement) ----------
-const isPrayer = (sp) => /benediction|miracle|priere|divin|\bculte\b/.test(R.norm(`${sp.lore || ''} ${sp.name || ''}`));
+const isPrayer = (sp) => R.spellKind(sp) === 'prayer';
+const SPELL_KIND_LABEL = { petty: 'Sorts mineurs', arcane: 'Sorts des Arcanes et du domaine' };
+// Ligne « 3 appris · prochain : 100 XP » pour chaque type de sort
+function spellCounters(c) {
+  const kinds = ['petty', 'arcane'].filter((k) => c.spells.some((sp) => R.spellKind(sp) === k));
+  if (!kinds.length) return '';
+  const wpb = Math.max(1, R.charBonus(c, 'FM'));
+  return `<div class="spell-count">${kinds.map((k) => `<div><b>${SPELL_KIND_LABEL[k]}</b> : ${R.learnedCount(c, k)} appris · prochain <b>${R.spellCost(c, k)} XP</b></div>`).join('')}
+    <div class="small muted">Le coût augmente tous les ${wpb} sorts appris (Bonus de FM).</div></div>`;
+}
+function spellCard(c, sp, i) {
+  const prayer = isPrayer(sp);
+  const learned = R.spellLearned(sp);
+  const focus = +c.magicFocus || 0;
+  const cn = +sp.cn || 0;
+  const left = Math.max(0, cn - focus);
+  const cost = R.spellCost(c, R.spellKind(sp));
+  let btn;
+  if (learned) btn = `<button class="btn small ${prayer ? 'gold' : ''}" data-act="castSpell" data-i="${i}">${icon(prayer ? 'star' : 'wand')} ${prayer ? 'Prier' : 'Lancer'}</button>`;
+  else if (ui.levelUp) {
+    btn = cost <= avail(c)
+      ? `<button class="btn small green" data-act="learnSpell" data-i="${i}">${icon('plus')} Apprendre · ${cost} XP</button>`
+      : `<span class="cost-na" title="Il te manque ${cost - avail(c)} XP">${icon('plus')}${cost}</span>`;
+  } else if (isFree()) btn = `<button class="btn small ghost" data-act="markLearned" data-i="${i}">${icon('check')} Appris</button>`;
+  else btn = `<span class="small muted">${cost} XP</span>`;
+  const warn = !learned && R.spellWarning(c, sp);
+  return `<div class="spell-card ${prayer ? 'prayer' : ''} ${learned ? '' : 'unlearned'}">
+      <div class="spell-head">
+        <span class="badge" title="NI">${esc(sp.cn !== '' && sp.cn != null ? sp.cn : '–')}</span>
+        <div class="spell-name" data-act="editSpell" data-i="${i}" role="button"><b>${esc(sp.name)}</b>${sp.lore ? `<div class="small muted">${esc(sp.lore)}</div>` : ''}</div>
+        ${btn}
+      </div>
+      ${warn ? `<div class="small spell-warn">⚠ ${esc(warn)}</div>` : ''}
+      <div class="spell-meta">${spellMeta(c, sp).map(esc).join(' · ')}${learned && !prayer && cn ? ` · <b>${focus ? `NI restant ${left}` : `NI ${cn}`}</b>` : ''}</div>
+      ${sp.effect ? `<div class="spell-eff">${esc(sp.effect)}</div>` : ''}
+    </div>`;
+}
 
 function viewMagie(c) {
   const ms = R.magicSkills(c);
@@ -1107,20 +1147,13 @@ function viewMagie(c) {
   const skillStat = (label, sk) => sk
     ? stat(label, R.skillValue(c, sk), `data-act="rollSkill" data-id="${sk.id}" role="button"`)
     : stat(label, '—', '', '<div class="def-bonus">à ajouter</div>');
-  const spells = c.spells.map((sp, i) => {
-    const prayer = isPrayer(sp);
-    const cn = +sp.cn || 0;
-    const left = Math.max(0, cn - focus);
-    return `<div class="spell-card ${prayer ? 'prayer' : ''}">
-      <div class="spell-head">
-        <span class="badge" title="NI">${esc(sp.cn !== '' && sp.cn != null ? sp.cn : '–')}</span>
-        <div class="spell-name" data-act="editSpell" data-i="${i}" role="button"><b>${esc(sp.name)}</b>${sp.lore ? `<div class="small muted">${esc(sp.lore)}</div>` : ''}</div>
-        <button class="btn small ${prayer ? 'gold' : ''}" data-act="castSpell" data-i="${i}">${icon(prayer ? 'star' : 'wand')} ${prayer ? 'Prier' : 'Lancer'}</button>
-      </div>
-      <div class="spell-meta">${spellMeta(c, sp).map(esc).join(' · ')}${!prayer && cn ? ` · <b>${focus ? `NI restant ${left}` : `NI ${cn}`}</b>` : ''}</div>
-      ${sp.effect ? `<div class="spell-eff">${esc(sp.effect)}</div>` : ''}
-    </div>`;
-  }).join('') || '<div class="empty">Aucun sort ni prière. Ajoute-les depuis la bibliothèque ou à la main.</div>';
+  const idx = c.spells.map((sp, i) => i);
+  const grimIdx = idx.filter((i) => !R.spellLearned(c.spells[i]));
+  const spells = idx.filter((i) => R.spellLearned(c.spells[i])).map((i) => spellCard(c, c.spells[i], i)).join('')
+    || `<div class="empty">${grimIdx.length ? 'Aucun sort appris pour l’instant.' : 'Aucun sort ni prière. Ajoute-les depuis la bibliothèque ou à la main.'}</div>`;
+  const grimHelp = ui.levelUp ? 'Touche « Apprendre » pour payer l’XP.'
+    : isFree() ? 'Mode libre : « Appris » le range dans les sorts connus sans dépenser d’XP (sort offert par un talent ou par le MJ).'
+    : 'Passe en mode <b>Progression</b> (bouton en haut) pour l’apprendre avec ton XP.';
 
   return `<div class="grid two">
     <div class="stack">
@@ -1154,7 +1187,11 @@ function viewMagie(c) {
     </div>
     <section class="card">
       <h2>Sorts et prières</h2>
+      ${spellCounters(c)}
       ${spells}
+      ${grimIdx.length ? `<h3 class="grim-title">${icon('library')} Grimoire · à apprendre</h3>
+      <p class="small muted" style="margin:0 0 8px">Sorts que ${esc(c.name)} a sous la main (grimoire, maître…) sans savoir encore les lancer. ${grimHelp}</p>
+      ${grimIdx.map((i) => spellCard(c, c.spells[i], i)).join('')}` : ''}
       <div class="add-row"><button class="btn ghost small" data-act="editSpell" data-i="-1">${icon('plus')} Sort / prière</button>${store.spells().length ? `<button class="btn ghost small" data-act="openSpellLib">${icon('library')} Parcourir la bibliothèque</button>` : ''}</div>
     </section>
   </div>`;
@@ -2571,6 +2608,7 @@ const A = {
   castSpell(el) {
     const c = C(); const sp = c.spells[+el.dataset.i];
     if (!sp) return;
+    if (!R.spellLearned(sp)) { toast(`${sp.name} n’est pas encore appris`); return; }
     const prayer = isPrayer(sp);
     const ms = R.magicSkills(c);
     const sk = prayer ? ms.pray : ms.cast;
@@ -2581,6 +2619,27 @@ const A = {
       base: sk ? R.skillValue(c, sk) : R.charValue(c, key),
       spell: { ...sp, prayer, cn: +sp.cn || 0 },
     });
+  },
+  learnSpell(el) {
+    if (!ui.levelUp) { toast('Passe en mode progression pour dépenser ton XP'); return; }
+    const c = C(); const sp = c.spells[+el.dataset.i];
+    if (!sp || R.spellLearned(sp)) return;
+    const kind = R.spellKind(sp);
+    const cost = R.spellCost(c, kind);
+    const warn = R.spellWarning(c, sp);
+    const doIt = () => {
+      if (spend(c, cost, `Sort ${sp.name}`, { type: 'spell', name: sp.name })) {
+        sp.learned = true; commit(); toast(`${sp.name} appris`);
+      }
+    };
+    if (!warn) { doIt(); return undefined; }
+    confirmDialog('Apprendre quand même ?', `${esc(warn)} Le MJ peut l’autoriser.`, `Apprendre · ${cost} XP`, doIt);
+    return 'dialog'; // le dialogue partagé affiche maintenant la confirmation
+  },
+  markLearned(el) {
+    const c = C(); const sp = c.spells[+el.dataset.i];
+    if (!sp) return;
+    sp.learned = true; commit(); toast(`${sp.name} rangé dans les sorts appris`);
   },
   openSpellLib() { ui.libTab = 'spells'; ui.libSearch = ''; A.tab({ dataset: { tab: 'biblio' } }); },
   qInfo(el) {
@@ -2867,6 +2926,12 @@ const A = {
     const c = C(); const i = +el.dataset.i;
     const s = c.spells[i] || { name: '', lore: '', cn: '', range: '', target: '', duration: '', effect: '' };
     const keys = ['lore', 'cn', 'range', 'target', 'duration'];
+    // Statut grimoire / appris : choisi à l'ajout, ou modifiable en mode libre (sinon on passe par l'XP)
+    const canSetStatus = i < 0 || isFree();
+    const learnedNow = i < 0 ? isFree() : R.spellLearned(s);
+    const statusField = canSetStatus ? `<div class="field full"><label>Statut (sorts, pas les prières)</label><select name="learned">
+        <option value="0" ${learnedNow ? '' : 'selected'}>Dans le grimoire, pas encore appris</option>
+        <option value="1" ${learnedNow ? 'selected' : ''}>Déjà appris (sans dépenser d’XP)</option></select></div>` : '';
     openDialog({
       title: i >= 0 ? s.name : 'Sort / prière',
       body: `<div class="fields">
@@ -2875,6 +2940,7 @@ const A = {
         <div class="full" id="spellHint"></div>
         ${F.text('lore', 'Tradition', s.lore || '', 'full')}${F.text('cn', 'NI', s.cn)}${F.text('range', 'Portée', s.range)}
         ${F.text('target', 'Cible', s.target)}${F.text('duration', 'Durée', s.duration)}${F.area('effect', 'Effets', s.effect)}
+        ${statusField}
       </div>`,
       onOpen: (f) => {
         const upd = () => {
@@ -2895,6 +2961,7 @@ const A = {
           s.name = (lib && R.norm(lib.name) === R.norm(f.name.value) ? lib.name : f.name.value.trim()) || 'Sort';
           for (const k of keys) s[k] = f[k].value.trim();
           s.effect = f.effect.value.trim();
+          if (canSetStatus) s.learned = f.learned.value === '1';
           if (i < 0) c.spells.push(s);
           commit();
         } },
@@ -2906,20 +2973,41 @@ const A = {
     const s = store.spells().find((x) => x.id === el.dataset.id);
     if (!s) return;
     const c = C();
-    const have = c.spells.some((x) => R.norm(x.name) === R.norm(s.name));
+    const mineIdx = c.spells.findIndex((x) => R.norm(x.name) === R.norm(s.name));
+    const mine = c.spells[mineIdx];
+    const kind = R.spellKind(s);
+    const cost = R.spellCost(c, kind);
+    const warn = kind !== 'prayer' && !(mine && R.spellLearned(mine)) && R.spellWarning(c, s);
+    const add = (learned) => {
+      c.spells.push({ name: s.name, lore: s.lore, cn: s.cn, range: s.range, target: s.target, duration: s.duration, effect: s.desc, learned });
+      return c.spells.length - 1;
+    };
+    const status = !mine ? (kind === 'prayer' ? '' : `Coût pour l’apprendre : <b>${cost} XP</b>.`)
+      : R.spellLearned(mine) ? `${esc(c.name)} connaît déjà ce sort.` : `Dans le grimoire de ${esc(c.name)}, pas encore appris (${cost} XP).`;
+    const actions = [];
+    if (kind === 'prayer') {
+      if (!mine) actions.push({ label: 'Ajouter à mon personnage', primary: true, onClick: () => { add(true); commit(); toast(`${s.name} ajouté`); } });
+    } else {
+      if (!mine) actions.push({ label: 'Noter dans le grimoire', primary: !ui.levelUp && !isFree(), onClick: () => { add(false); commit(); toast(`${s.name} noté dans le grimoire`); } });
+      if (!mine && isFree()) actions.push({ label: 'Déjà appris', primary: true, onClick: () => { add(true); commit(); toast(`${s.name} ajouté aux sorts appris`); } });
+      if (!(mine && R.spellLearned(mine)) && ui.levelUp && cost <= avail(c)) {
+        actions.push({ label: `Apprendre · ${cost} XP`, primary: true, onClick: () => {
+          const i = mine ? mineIdx : add(false);
+          return A.learnSpell({ dataset: { i } }) === 'dialog' ? false : undefined;
+        } });
+      }
+    }
     openDialog({
       title: s.name,
       body: `<p class="small muted" style="margin-top:0">${esc(s.lore || '')}${s.cn !== '' ? ` · NI ${esc(s.cn)}` : ''}</p>
         <p class="small">${spellMeta(c, s).map(esc).join('<br>')}</p>
         <p>${esc(s.desc || '')}</p>
-        ${have ? `<p class="small muted">${esc(c.name)} connaît déjà ce sort.</p>` : ''}`,
+        ${status ? `<p class="small muted">${status}</p>` : ''}
+        ${warn ? `<p class="small spell-warn">⚠ ${esc(warn)}</p>` : ''}`,
       actions: [
         ...(store.canEditCareer(s) ? [{ label: icon('trash'), cls: 'ghost', onClick: () => { store.removeSpell(s.id); render(); } }, 'spacer'] : []),
         { label: 'Fermer', cls: 'ghost' },
-        ...(!have ? [{ label: 'Ajouter à mon personnage', primary: true, onClick: () => {
-          c.spells.push({ name: s.name, lore: s.lore, cn: s.cn, range: s.range, target: s.target, duration: s.duration, effect: s.desc });
-          commit(); toast(`${s.name} ajouté au Carnet`);
-        } }] : []),
+        ...actions,
       ],
     });
   },
