@@ -518,6 +518,23 @@ label.chip:has(input:checked) { background: var(--blood); color: #fbe9d3; border
 .combat-bar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .cb-item { min-width: 0; }
 
+/* Esquive, Parade, Initiative dans la barre : une seule ligne dès la tablette, deuxième ligne sur téléphone */
+.cb-roll { justify-content: center; border-radius: 8px; background: #3a2b20; border: 1px solid #6b5033; padding: 4px 2px; cursor: pointer; text-align: center; }
+.cb-roll:active { background: #4d3a2a; }
+.cb-roll .cb-val { font-family: var(--font-title); font-weight: 900; font-size: 22px; line-height: 1.05; color: var(--gold-hi); display: flex; align-items: center; justify-content: center; min-height: 24px; }
+.cb-roll .cb-val svg { width: 22px; height: 22px; }
+.cb-roll.init-set .cb-val { color: #fff3d6; }
+.cb-hint { font-size: 10.5px; line-height: 1.15; color: var(--on-dark-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.cb-hint b { color: #9fd18f; font-weight: 700; }
+@media (max-width: 639px) {
+  .cb-roll { margin-top: 4px; }
+}
+@media (min-width: 640px) {
+  .combat-bar { grid-template-columns: repeat(3, minmax(0, 1.15fr)) repeat(3, minmax(0, 1fr)); }
+  .cb-roll.cb-first { position: relative; margin-left: 6px; }
+  .cb-roll.cb-first::before { content: ''; position: absolute; left: -10px; top: 4px; bottom: 4px; border-left: 1px solid #4d3a2a; }
+}
+
 /* Case Bouclier sous la gravure des points d'armure */
 .body-map .shield-box { grid-column: 2; grid-row: 4; }
 .body-map .shield-box.none .lv { color: var(--ink-soft); }

@@ -265,10 +265,10 @@ export function magicSkills(c) {
   };
 }
 
-// Jet d'initiative : dizaines d'Initiative (BI) + 1d10 ; Réflexes de Combat ajoute +1 par niveau (≈ +10 en Initiative)
+// Jet d'initiative : Initiative (I) + 1d10 ; Réflexes de Combat ajoute +10 par niveau
 export function initiativeBonus(c) {
-  const reflexes = ['Réflexes de Combat', 'Combat Reflexes'].reduce((n, name) => n + talentTimes(c, name), 0);
-  return { bi: charBonus(c, 'I'), reflexes, total: charBonus(c, 'I') + reflexes };
+  const reflexes = 10 * ['Réflexes de Combat', 'Combat Reflexes'].reduce((n, name) => n + talentTimes(c, name), 0);
+  return { i: charValue(c, 'I'), reflexes, total: charValue(c, 'I') + reflexes };
 }
 
 // Corruption : au-delà de BE + BFM, test de mutation
@@ -535,7 +535,6 @@ function bonusGain(c, k) {
   if (k === 'F') return sp.sb ? '+1 aux dégâts de mêlée et +1 Blessure' : '+1 aux dégâts de mêlée';
   if (k === 'E') return `+${2 + talentTimes(c, 'Robuste') + talentTimes(c, 'Hardy')} Blessures et 1 dégât de moins à chaque coup encaissé`;
   if (k === 'FM') return '+1 Blessure';
-  if (k === 'I') return '+1 à l’initiative';
   return null;
 }
 

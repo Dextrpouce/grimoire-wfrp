@@ -493,7 +493,6 @@ function viewSante(c) {
   const f = c.fate;
   const ap = R.armourPoints(c);
   const adv = +c.health.advantage || 0;
-  const mv = R.movement(c);
   const loc = (k) => { const l = R.LOCATIONS.find((x) => x.key === k); return `<div class="loc"><div class="lr">${l.range}</div><div class="lv">${ap[k]}</div><div class="ln">${l.name}</div></div>`; };
   const pips = (total, on, act, red = false) => total
     ? Array.from({ length: total }, (_, i) => `<button class="pip ${red ? 'red' : ''} ${i < on ? 'on' : ''}" data-act="${act}" data-n="${i}" aria-label="point ${i + 1}"></button>`).join('')
@@ -529,21 +528,17 @@ function viewSante(c) {
     .sort((a, b) => (R.weaponSkill(c, b).value + R.parryBonus(b)) - (R.weaponSkill(c, a).value + R.parryBonus(a)))[0];
   const melee = parryW ? R.weaponSkill(c, parryW) : R.weaponSkill(c, { group: 'Base', reach: 'Moyenne' });
   const parryDef = parryW ? R.parryBonus(parryW) : 0;
-  const defense = `<div class="stats-row def-row">
-      <div class="stat roll" data-act="rollSkill" data-id="${dodge?.id || ''}" role="button"><div class="sk">Esquive</div><div class="sv">${dodge ? R.skillValue(c, dodge) + adv * 10 : '–'}</div>${dodge && adv ? `<div class="def-bonus">${R.skillValue(c, dodge)} +${adv * 10} Av.</div>` : ''}</div>
-      <div class="stat roll" data-act="rollParry" role="button"><div class="sk">Parade</div><div class="sv">${melee.value + parryDef + adv * 10}</div>${adv || parryDef ? `<div class="def-bonus">${melee.value}${parryDef ? ` +${parryDef} Défensive` : ''}${adv ? ` +${adv * 10} Av.` : ''}</div>` : ''}</div>
-      ${(() => {
-        const ir = c.health.initRoll;
-        return ir
-          ? `<div class="stat roll init-set" data-act="initiative" role="button"><div class="sk">Initiative</div><div class="sv">${ir.total}</div><div class="def-bonus">BI ${ir.bi}${ir.reflexes ? ` +${ir.reflexes} Réflexes` : ''} + ${ir.die}</div></div>`
-          : `<div class="stat roll" data-act="initiative" role="button"><div class="sk">Initiative</div><div class="sv">${icon('die')}</div><div class="def-bonus">Lancer · I ${R.charValue(c, 'I')}</div></div>`;
-      })()}
-    </div>
-    <div class="stats-row" style="margin-top:8px">
-      <div class="stat"><div class="sk">Mouvement</div><div class="sv">${mv.move}</div></div>
-      <div class="stat"><div class="sk">Marche</div><div class="sv">${mv.walk}</div></div>
-      <div class="stat"><div class="sk">Course</div><div class="sv">${mv.run}</div></div>
-    </div>`;
+  // Esquive, Parade et Initiative dans la barre fixe, touchées pour lancer
+  const ir = c.health.initRoll;
+  const rollItem = (label, act, value, hint, extra = '', cls = '') => `<div class="cb-item cb-roll ${cls}" data-act="${act}" ${extra} role="button" aria-label="${label} : lancer">
+      <span class="cb-k">${label}</span><b class="cb-val">${value}</b><span class="cb-hint">${hint || '&nbsp;'}</span></div>`;
+  const defense = rollItem('Esquive', 'rollSkill', dodge ? R.skillValue(c, dodge) + adv * 10 : '–',
+      dodge && adv ? `${R.skillValue(c, dodge)} <b>+${adv * 10}</b> Av.` : '', `data-id="${dodge?.id || ''}"`, 'cb-first')
+    + rollItem('Parade', 'rollParry', melee.value + parryDef + adv * 10,
+      adv || parryDef ? `${melee.value}${parryDef ? ` <b>+${parryDef}</b> Déf.` : ''}${adv ? ` <b>+${adv * 10}</b> Av.` : ''}` : '')
+    + (ir
+      ? rollItem('Initiative', 'initiative', ir.total, `${ir.i != null ? `I ${ir.i}` : `BI ${ir.bi}`}${ir.reflexes ? ` +${ir.reflexes}` : ''} + ${ir.die}`, '', 'init-set')
+      : rollItem('Initiative', 'initiative', icon('die'), `I ${R.charValue(c, 'I')} + 1d10`));
 
   // Talents utiles en combat (d'après la bibliothèque)
   return `<div class="combat-bar">
@@ -553,6 +548,7 @@ function viewSante(c) {
         <span class="cb-ctrl"><button data-act="adv" data-d="-1">−</button><b>${adv}</b><button data-act="adv" data-d="1">+</button></span></div>
       <div class="cb-item"><span class="cb-k">Chance</span>
         <span class="cb-ctrl"><button data-act="fortuneStep" data-d="-1" aria-label="Dépenser 1 point de Chance">−</button><b>${+f.fortune || 0}<small>/${R.maxFortune(c)}</small></b><button data-act="fortuneStep" data-d="1" aria-label="Regagner 1 point de Chance">+</button></span></div>
+      ${defense}
     </div>
     <div class="grid three combat">
     <div class="stack">
@@ -560,13 +556,9 @@ function viewSante(c) {
         <h2>Attaques</h2>
         ${attacks}
         ${tg.general.length ? `<div class="tal-general"><span class="flabel">Général</span>${talentTags(c, tg.general)}</div>` : ''}
-        <p class="small muted" style="margin:8px 0 0">Touche une attaque pour lancer les dés. Touche une pastille ★ pour voir l'effet d'un talent. Gère tes armes dans l'onglet Sac.</p>
-      </section>
-      <section class="card">
-        <h2>Défense</h2>
-        ${defense}
-        ${tg.defense.length ? `<div class="tal-general">${talentTags(c, tg.defense)}</div>` : ''}
+        ${tg.defense.length ? `<div class="tal-general"><span class="flabel">Défense</span>${talentTags(c, tg.defense)}</div>` : ''}
         <div class="add-row"><button class="btn ghost small" data-act="rollFree">${icon('die')} Autre test</button></div>
+        <p class="small muted" style="margin:8px 0 0">Touche une attaque, ou Esquive, Parade et Initiative dans la barre du haut, pour lancer les dés. Touche une pastille ★ pour voir l'effet d'un talent. Gère tes armes dans l'onglet Sac.</p>
       </section>
     </div>
     <div class="stack">
@@ -2677,17 +2669,17 @@ const A = {
     }
     c.health.advantage = Math.max(0, (+c.health.advantage || 0) + +el.dataset.d); commit();
   },
-  // Jet d'initiative : BI (+ Réflexes de Combat) + 1d10, gardé jusqu'à la fin du combat
+  // Jet d'initiative : I (+10 par Réflexes de Combat) + 1d10, gardé jusqu'à la fin du combat
   initiative() {
     const c = C(); const ib = R.initiativeBonus(c);
     const cur = c.health.initRoll;
     const save = (die) => {
-      c.health.initRoll = { bi: ib.bi, reflexes: ib.reflexes, die, total: ib.total + die };
+      c.health.initRoll = { i: ib.i, reflexes: ib.reflexes, die, total: ib.total + die };
       commit(); toast(`Initiative : ${ib.total + die}`);
     };
     openDialog({
       title: 'Initiative',
-      body: `<p style="margin-top:0">Score = <b>BI ${ib.bi}</b>${ib.reflexes ? ` + <b>${ib.reflexes}</b> (Réflexes de Combat)` : ''} + <b>1d10</b></p>
+      body: `<p style="margin-top:0">Score = <b>I ${ib.i}</b>${ib.reflexes ? ` + <b>${ib.reflexes}</b> (Réflexes de Combat)` : ''} + <b>1d10</b></p>
         ${cur ? `<div class="cost-line">Score actuel : <b>${cur.total}</b> (dé : ${cur.die}). Il reste affiché jusqu'à la fin du combat.</div>` : ''}
         <div class="row" style="margin-top:10px">
           <button type="button" class="btn gold" id="iRoll" style="flex:1">${icon('die')} Lancer 1d10</button>
