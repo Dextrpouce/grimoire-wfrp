@@ -5,6 +5,7 @@ import * as media from './media.js';
 import * as SK from './sketch.js';
 import { applyJournalOp } from './journal-ops.js';
 import * as pen from './pen.js';
+import * as snd from './sound.js';
 import { group, uid as gid, toSC, fmtMoney } from './group.js';
 
 // ================= Utilitaires =================
@@ -2757,8 +2758,8 @@ const A = {
       onOpen: (f) => {
         f.querySelector('#iRoll').onclick = () => {
           const die = 1 + Math.floor(Math.random() * 10);
-          const box = (n, txt, cls) => `<div class="roll-res ${cls}"><div class="roll-die">${n}</div><div class="roll-verdict ${cls === 'rolling' ? 'muted' : ''}">${txt}</div></div>`;
-          suspense(f.querySelector('#iResult'), () => box(1 + Math.floor(Math.random() * 10), 'Le dé roule…', 'rolling'), () => {
+          const box = (n, txt, cls) => `<div class="roll-res ${cls}"><div class="dice ${cls}">${dieEl(10, n)}</div><div class="roll-verdict ${cls === 'rolling' ? 'muted' : ''}">${txt}</div></div>`;
+          suspense(f.querySelector('#iResult'), box('?', 'Le dé roule…', 'rolling'), () => {
             f.querySelector('#iResult').innerHTML = box(die, `Initiative : ${ib.total + die}`, 'ok');
             setTimeout(() => { save(die); dlg.close(); }, 900);
           }, 900);
@@ -3231,6 +3232,10 @@ const A = {
           <button type="button" class="btn ghost small" id="scareTry">Chaos</button>
           <button type="button" class="btn ghost small" id="purifyTry">Sigmar</button>
         </div>
+        <div class="row">
+          <label class="row small" style="flex:1"><input type="checkbox" id="soundToggle" ${snd.soundOn() ? 'checked' : ''} style="width:auto"> Son des dés</label>
+          <button type="button" class="btn ghost small" id="soundTry">Écouter</button>
+        </div>
         <h3>Stylet</h3>
         <label class="row small"><input type="checkbox" id="penGuard" ${pen.settings.guard ? 'checked' : ''} style="width:auto"> Ignorer la paume pendant que j’écris au stylet (le doigt remarche 2 secondes après)</label>
         <label class="row small"><input type="checkbox" id="penZone" ${pen.settings.zone ? 'checked' : ''} style="width:auto"> Toucher un champ avec le stylet l’ouvre en grand pour écrire</label>
@@ -3259,6 +3264,12 @@ const A = {
         };
         f.querySelector('#penGuard').onchange = (e) => { pen.settings.guard = e.target.checked; };
         f.querySelector('#penZone').onchange = (e) => { pen.settings.zone = e.target.checked; };
+        f.querySelector('#soundToggle').onchange = (e) => { snd.setSound(e.target.checked); if (e.target.checked) { snd.rattle(2); setTimeout(() => snd.land(2), 180); } };
+        f.querySelector('#soundTry').onclick = () => {
+          if (!snd.soundOn()) { toast("Active d'abord le son"); return; }
+          [0, 70, 150, 250, 380].forEach((t) => setTimeout(() => snd.rattle(2), t));
+          setTimeout(() => snd.land(2), 560);
+        };
         f.querySelector('#scareToggle').onchange = (e) => { localStorage.setItem('whfrp4.scare', e.target.checked ? 'on' : 'off'); };
         f.querySelector('#scareTry').onclick = () => {
           if (!f.querySelector('#scareToggle').checked) { toast("Active d'abord l'effet"); return; }
@@ -3487,31 +3498,57 @@ function purifyEffect(c) {
   setTimeout(close, 3400);
 }
 
-// ---------- Suspense : le dé roule, ralentit, puis s'arrête ----------
-// frame() rend une image du dé qui roule ; done() affiche le vrai résultat. Rien ne se passe pendant le roulement si on retouche.
+// ---------- Dés dessinés selon leur forme (comme dans l'appli Dragonbane) ----------
+// D4 triangle, D6 carré, D8 losange, D10 cerf-volant, D12 pentagone, D20 hexagone avec son triangle central. Les autres : rond.
+const DIE_SHAPES = {
+  4: { face: '<polygon points="50,6 96,90 4,90"/>' },
+  6: { face: '<rect x="10" y="10" width="80" height="80" rx="12"/>', edge: '<path d="M22 22h56v56H22z"/>' },
+  8: { face: '<polygon points="50,4 95,50 50,96 5,50"/>', edge: '<path d="M5 50H95"/>' },
+  10: { face: '<polygon points="50,4 95,36 95,54 50,96 5,54 5,36"/>', edge: '<path d="M5 36 50 60 95 36M50 60V96M50 4V22"/>' },
+  12: { face: '<polygon points="50,6 94,38 77,91 23,91 6,38"/>', edge: '<polygon points="50,24 74,42 65,72 35,72 26,42"/>' },
+  20: { face: '<polygon points="50,4 90,27 90,73 50,96 10,73 10,27"/>',
+    edge: '<path d="M50 26 79 70H21z M50 26V4 M50 26 90 27 M50 26 10 27 M79 70 90 27 M79 70 90 73 M79 70 50 96 M21 70 50 96 M21 70 10 73 M21 70 10 27"/>' },
+};
+const dieSvg = (f) => {
+  const sh = DIE_SHAPES[f] || { face: '<circle cx="50" cy="50" r="44"/>' };
+  return `<svg class="die-shape" viewBox="0 0 100 100" aria-hidden="true"><g class="face">${sh.face}</g>${sh.edge ? `<g class="edge">${sh.edge}</g>` : ''}</svg>`;
+};
+// Un dé : sa forme et sa valeur. data-min / data-max : les nombres qui défilent pendant qu'il roule.
+const dieEl = (f, v, cls = '', min = 1, max = f) => `<span class="die d${f} ${cls}" title="d${f}">${dieSvg(f)}<b data-min="${min}" data-max="${max}">${v}</b></span>`;
+// d100 = deux d10 : les dizaines puis les unités (00 = 100)
+const d100Dice = (n, cls = '') => {
+  const v = n == null ? null : n % 100;
+  return `<div class="dice pct ${cls}">${dieEl(10, v == null ? '?' : Math.floor(v / 10), 'tens', 0, 9)}${dieEl(10, v == null ? '?' : v % 10, '', 0, 9)}</div>`;
+};
+
+// ---------- Suspense : les dés roulent, ralentissent, puis s'arrêtent (avec le son) ----------
+// html : les dés qui roulent (classe rolling) ; leurs nombres défilent, puis done() affiche le vrai résultat, déjà tiré.
 let rolling = false;
-function suspense(el, frame, done, ms = 1100) {
+function suspense(el, html, done, ms = 1100) {
   if (rolling) return;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { done(); return; }
+  el.innerHTML = html;
+  const nums = [...el.querySelectorAll('.rolling b[data-max]')];
+  const n = Math.max(1, el.querySelectorAll('.rolling .die').length);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { snd.land(n); done(); return; }
   rolling = true;
   const t0 = performance.now();
-  let delay = 45;
   const tick = () => {
     if (!el.isConnected) { rolling = false; return; }
-    if (performance.now() - t0 >= ms) {
+    const t = performance.now() - t0;
+    if (t >= ms) {
       rolling = false;
+      snd.land(n);
       navigator.vibrate?.(35);
       done();
       return;
     }
-    el.innerHTML = frame();
-    delay *= 1.18; // de plus en plus lent
-    setTimeout(tick, delay);
+    snd.rattle(n);
+    nums.forEach((b) => { const lo = +b.dataset.min || 0; b.textContent = lo + Math.floor(Math.random() * (+b.dataset.max - lo + 1)); });
+    setTimeout(tick, 45 + 190 * (t / ms) ** 2); // de plus en plus lent
   };
   tick();
 }
-const d100Text = (n) => (n === 100 ? '00' : String(n).padStart(2, '0'));
-const rollingD100 = () => `<div class="roll-res rolling"><div class="roll-die">${d100Text(1 + Math.floor(Math.random() * 100))}</div><div class="roll-verdict muted">Les dés roulent…</div></div>`;
+const rollingD100 = `<div class="roll-res rolling">${d100Dice(null, 'rolling')}<div class="roll-verdict muted">Les dés roulent…</div></div>`;
 
 // ---------- Lanceur de dés ----------
 function openRoll({ title, label, base, combat = false, weapon = null, parryWeapon = null, spell = null, channel = false }) {
@@ -3589,7 +3626,7 @@ function openRoll({ title, label, base, combat = false, weapon = null, parryWeap
         }
         const fortune = +c.fate.fortune || 0;
         f.querySelector('#rResult').innerHTML = `<div class="roll-res ${r.success ? 'ok' : 'ko'}">
-            <div class="roll-die">${r.roll === 100 ? '00' : String(r.roll).padStart(2, '0')}</div>
+            ${d100Dice(r.roll)}
             <div><div class="roll-verdict">${verdict}</div><div class="roll-sl">${r.sl >= 0 ? '+' : ''}${r.sl} DR <span class="muted small">(cible ${r.target})</span></div></div>
           </div>${extra}
           <div class="row" style="margin-top:10px">
@@ -3648,16 +3685,12 @@ function openDice({ title = 'Lancer des dés', formula = '', heal = false, item 
         const out = f.querySelector('#dResult');
         if (!r) { out.innerHTML = '<p class="small" style="color:var(--blood)">Formule non reconnue : écris par exemple <b>1d6+1</b> ou <b>2d10</b>.</p>'; return; }
         localStorage.setItem('whfrp4.dice', r.formula);
-        const faces = (r) => r.parts.map((p, i) => {
+        const faces = (r, hide = false) => r.parts.map((p, i) => {
           const sign = i === 0 ? (p.sign < 0 || p.value < 0 ? '−' : '') : (p.sign < 0 || p.value < 0 ? '−' : '+');
           if (!p.sides) return `<span class="d-op">${sign}</span><span class="d-mod">${Math.abs(p.value)}</span>`;
-          return `${sign ? `<span class="d-op">${sign}</span>` : ''}${p.values.map((v) => `<span class="d-face" title="d${p.sides}">${v}<small>d${p.sides}</small></span>`).join('')}`;
+          return `${sign ? `<span class="d-op">${sign}</span>` : ''}${p.values.map((v) => dieEl(p.sides, hide ? '?' : v, 'small')).join('')}`;
         }).join('');
-        const frame = () => {
-          const fake = R.rollDice(r.formula);
-          return `<div class="dice-res rolling"><div class="roll-die">${fake.total}</div><div><div class="roll-verdict muted">${esc(r.formula)}</div><div class="d-faces">${faces(fake)}</div></div></div>`;
-        };
-        suspense(out, frame, () => reveal(r, faces));
+        suspense(out, `<div class="dice-res rolling"><div class="roll-die">?</div><div><div class="roll-verdict muted">${esc(r.formula)}</div><div class="d-faces dice rolling">${faces(r, true)}</div></div></div>`, () => reveal(r, faces));
       };
       const reveal = (r, faces) => {
         const out = f.querySelector('#dResult');
@@ -3666,7 +3699,7 @@ function openDice({ title = 'Lancer des dés', formula = '', heal = false, item 
         const gain = Math.max(0, Math.min(r.total, max - cur));
         out.innerHTML = `<div class="dice-res">
             <div class="roll-die">${r.total}</div>
-            <div><div class="roll-verdict">${esc(r.formula)}</div><div class="d-faces">${faces(r)}</div></div>
+            <div><div class="roll-verdict">${esc(r.formula)}</div><div class="d-faces dice">${faces(r)}</div></div>
           </div>
           ${f.heal.checked ? `<div class="row" style="margin-top:10px;flex-wrap:wrap">
             <button type="button" class="btn green small" id="dHeal" ${gain ? '' : 'disabled'}>${gain ? `Soigner +${gain} Blessures` : 'Blessures déjà au maximum'}</button>

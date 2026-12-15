@@ -884,15 +884,30 @@ textarea.pz-text { flex: 1; resize: none; }
 .dice-presets .chip small { opacity: .7; margin-left: 2px; }
 .dice-res { display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: 12px; border: 2px solid var(--gold); background: rgba(184, 137, 47, .1); animation: pop .25s ease-out; }
 .d-faces { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 6px; }
-.d-face { display: inline-grid; place-items: center; min-width: 34px; height: 34px; padding: 0 4px; border-radius: 8px; background: var(--ink); color: var(--gold-hi); font-family: var(--font-title); font-weight: 900; font-size: 16px; line-height: 1; }
-.d-face small { font-size: 9px; font-weight: 400; opacity: .7; }
 .d-op { font-weight: 700; }
 .d-mod { font-family: var(--font-title); font-weight: 900; font-size: 18px; }
 .item-die { color: var(--blood); flex: none; }
-/* Suspense : le dé roule */
-@keyframes tumble { 0% { transform: rotate(-9deg) scale(.96); } 50% { transform: rotate(8deg) scale(1.04); } 100% { transform: rotate(-9deg) scale(.96); } }
-.rolling { border-color: var(--line) !important; background: rgba(60, 40, 22, .06) !important; animation: none; }
-.rolling .roll-die, .rolling .d-face { animation: tumble .22s linear infinite; }
-.rolling .d-face:nth-child(even) { animation-direction: reverse; }
-.roll-res:not(.rolling) .roll-die, .dice-res:not(.rolling) .roll-die { animation: land .35s cubic-bezier(.3, 1.6, .5, 1); }
-@keyframes land { 0% { transform: scale(1.35); } 100% { transform: scale(1); } }
+/* Dés dessinés selon leur forme (comme dans l'appli Dragonbane) */
+.dice { display: flex; align-items: center; gap: 10px; }
+.die {
+  --die-fill: #fbf1dc; --die-line: #8a6a3a; --die-ink: var(--ink);
+  position: relative; width: 64px; height: 64px; flex: none; display: grid; place-items: center; font-family: var(--font-title); font-weight: 700; font-size: 28px;
+  animation: die-in .45s ease-out both;
+}
+.die .die-shape { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 2px 2px rgba(40, 20, 5, .3)); }
+.die .face > * { fill: var(--die-fill); stroke: var(--die-line); stroke-width: 3; stroke-linejoin: round; }
+.die .edge > * { fill: none; stroke: var(--die-line); stroke-width: 1.4; stroke-linejoin: round; opacity: .4; }
+.die b { position: relative; font-weight: 700; color: var(--die-ink); line-height: 1; text-shadow: 0 1px 0 rgba(255, 255, 255, .5); }
+.die.d4 b { margin-top: 26%; } .die.d10 b { margin-top: -6%; } .die.d8 b, .die.d12 b { margin-top: 4%; }
+.die.small { width: 42px; height: 42px; font-size: 18px; }
+.dice.pct .die.tens { --die-fill: #f1cf7c; --die-line: #8a5d0c; --die-ink: #3a2405; }
+.roll-res.ko .dice.pct .die { --die-line: var(--blood); }
+.roll-res.ok .dice.pct .die { --die-line: var(--green); }
+@keyframes die-in { from { transform: rotate(-200deg) scale(.4); opacity: 0; } }
+/* Suspense : les dés roulent avant le résultat */
+@keyframes rattle { 0% { transform: rotate(-14deg) translateY(0); } 25% { transform: rotate(10deg) translateY(-6px); } 50% { transform: rotate(-8deg) translateY(2px); } 75% { transform: rotate(14deg) translateY(-4px); } 100% { transform: rotate(-14deg) translateY(0); } }
+.rolling { border-color: var(--line) !important; background: rgba(60, 40, 22, .06) !important; }
+.dice.rolling .die { animation: rattle .32s linear infinite; }
+.dice.rolling .die:nth-child(even) { animation-duration: .29s; animation-direction: reverse; }
+.dice.rolling .die:nth-child(3n) { animation-duration: .35s; }
+@media (prefers-reduced-motion: reduce) { .die, .dice.rolling .die { animation: none; } }
