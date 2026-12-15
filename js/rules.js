@@ -236,6 +236,8 @@ export function armourPoints(c) {
     if (!a.equipped) continue;
     for (const loc of a.locations || []) ap[loc] = (ap[loc] || 0) + (+a.ap || 0);
   }
+  const spellAP = activeSpellAP(c);
+  if (spellAP) for (const k of Object.keys(ap)) ap[k] += spellAP;
   return ap;
 }
 
@@ -302,6 +304,94 @@ export function magicSkills(c) {
     channel: find((s) => norm(s.name) === 'focalisation'),
     pray: find((s) => norm(s.name) === 'priere'),
   };
+}
+
+// NI d'un sort : le premier nombre écrit (« 8 (4) » → 8, « NI 6 » → 6) ; 0 s'il n'y en a pas
+export function spellCN(sp) {
+  const m = String(sp?.cn ?? '').match(/\d+/);
+  return m ? +m[0] : 0;
+}
+
+// Effets chiffrés d'un sort : projectile magique (bonus de dégâts), soin (formule de dés), PA gagnés.
+// Saisis dans la fenêtre du sort (sp.fx = true), sinon devinés dans le texte des effets.
+export function spellEffects(sp) {
+  if (sp?.fx) {
+    const n = (v) => (v === '' || v == null || Number.isNaN(+v) ? null : +v);
+    return { missile: n(sp.missile), heal: sp.heal ? String(sp.heal).replace(/\s+/g, '').toLowerCase() : null, ap: n(sp.ap) || null };
+  }
+  const txt = String(sp?.effect || sp?.desc || '');
+  const s = norm(txt);
+  const out = { missile: null, heal: null, ap: null };
+  const pm = s.indexOf('projectile magique');
+  if (pm >= 0) {
+    const m = s.slice(pm, pm + 60).match(/\+\s*(\d+)/);
+    out.missile = m ? +m[1] : 0;
+  }
+  const h = s.match(/(soign\w*|regagn\w*|recuper\w*|restaur\w*|guer\w*)\s+(?:de\s+)?(\d*\s*d\s*\d+(?:\s*\+\s*\d+)?|\d+)\s+blessures?/);
+  if (h) out.heal = h[2].replace(/\s+/g, '');
+  const ap = s.match(/\+\s*(\d+)\s*pa\b/);
+  if (ap) out.ap = +ap[1];
+  return out;
+}
+
+// Dégâts d'un projectile magique : bonus du sort + BFM + DR du test (avant BE et PA de la cible)
+export function missileDamage(c, bonusValue, sl) {
+  const wpb = charBonus(c, 'FM');
+  return { total: bonusValue + wpb + Math.max(0, sl), wpb };
+}
+
+// Durée en rounds d'un sort (« Bonus de FM rounds » → BFM) ; null si ce n'est pas en rounds
+export function spellRounds(c, sp) {
+  const d = norm(sp?.duration);
+  if (!/round/.test(d)) return null;
+  const v = spellValue(c, sp.duration);
+  if (v != null) return v;
+  const m = d.match(/(\d+)/);
+  return m ? +m[1] : null;
+}
+// Un sort qui dure (rounds, minutes, heures…) peut rester actif
+export const spellLasts = (sp) => /round|minute|heure|jour|\+/.test(norm(sp?.duration)) && !/instantan/.test(norm(sp?.duration));
+
+// Objets qui aident la magie : « +10 Focalisation », « +10 en Langue (Magick) », « +10 Incantation »
+// (qualités et nom d'une arme, nom et notes d'un objet). on = compté dans les tests (désactivable par objet).
+const MAGIC_BONUS_RE = /\+\s*(\d+)\s*(?:en |a |au |aux |de )?(focalisation|langue\s*\(?\s*magick|incantation)/;
+export function magicItemBonuses(c) {
+  const out = [];
+  const scan = (list, kind, text) => (list || []).forEach((o, i) => {
+    const m = norm(text(o)).match(MAGIC_BONUS_RE);
+    if (m) out.push({ kind, i, name: o.name || 'Objet', value: +m[1], skill: m[2] === 'focalisation' ? 'channel' : 'cast', on: !o.magicOff });
+  });
+  scan(c.weapons, 'weapons', (w) => `${w.name} ${w.qualities || ''}`);
+  scan(c.items, 'items', (it) => `${it.name} ${it.notes || ''}`);
+  return out;
+}
+export const magicItemBonus = (c, skill) => magicItemBonuses(c).filter((b) => b.skill === skill && b.on).reduce((t, b) => t + b.value, 0);
+
+// Sorts actifs qui donnent des PA (Armure aethyrique…) : comptés sur toutes les localisations
+export const activeSpellAP = (c) => (c.activeSpells || []).reduce((t, a) => t + (+a.ap || 0), 0);
+
+// Incantation critique (double réussi) : effets au choix ; incident mineur sauf avec Diction instinctive
+export const CRITICAL_CAST = [
+  { name: 'Blessure critique', desc: 'Projectile magique : en plus des dégâts, la cible subit une blessure critique.' },
+  { name: 'Pleine puissance', desc: 'Le sort est lancé même si les DR n’atteignent pas le NI.' },
+  { name: 'Force irrésistible', desc: 'Le sort ne peut pas être dissipé.' },
+];
+export const hasInstinctiveDiction = (c) => (c.talents || []).some((t) => +t.times > 0 && /^(diction instinctive|instinctive diction)\b/.test(norm(t.name)));
+
+// Résultat d'un test d'incantation : lancé ou non, DR en trop, incantation critique, incident
+export function castOutcome(c, cn, r) {
+  const focus = +c.magicFocus || 0;
+  const need = Math.max(0, cn - focus);
+  const critical = r.critical; // double réussi
+  const cast = (r.success && r.sl >= need) || critical;
+  const surplus = cast ? Math.max(0, r.sl - need) : 0;
+  const miscast = r.fumble || (critical && !hasInstinctiveDiction(c)) ? 'minor' : null;
+  return { need, focus, cast, surplus, critical, miscast, short: critical && !(r.sl >= need) };
+}
+
+// Tables d'incidents : importées (Menu > Importer, format « whfrp4-miscasts »). Entrée trouvée pour un d100.
+export function miscastEntry(table, roll) {
+  return (table || []).find((e) => roll >= +e.min && roll <= +e.max) || null;
 }
 
 // Jet d'initiative : Initiative (I) + 1d10 ; Réflexes de Combat ajoute +10 par niveau
@@ -687,7 +777,7 @@ export function newCharacter(name = 'Nouveau personnage', species = 'Humain') {
     corruption: 0, sin: 0, mutations: '', psychology: '',
     weapons: [], armour: [], items: [],
     money: { co: 0, pa: 0, sc: 0 }, encExtra: 0, moveOverride: '',
-    spells: [],
+    spells: [], activeSpells: [],
     ambitions: { short: '', long: '' },
     party: { name: '', short: '', long: '', members: '' },
     notes: '',

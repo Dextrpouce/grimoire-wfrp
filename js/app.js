@@ -607,7 +607,8 @@ function viewSante(c) {
               <div class="lr">🛡️ Bouclier</div><div class="lv">${sh ? sh.rating : '—'}</div><div class="ln">${sh ? esc(sh.name) : 'aucun'}</div></div>`;
           })()}
         </div>
-        <p class="small muted" style="margin:10px 0 0">Calculés depuis les armures portées (onglet Sac). Le bouclier vient de l'arme qui a l'atout <b>Bouclier</b>.</p>
+        ${(c.activeSpells || []).filter((a) => +a.ap).map((a) => `<p class="small" style="margin:10px 0 0">✨ <b>${esc(a.name)}</b> : +${a.ap} PA partout${a.left != null ? ` · ${a.left} round${a.left > 1 ? 's' : ''}` : ''} <button class="btn ghost small" data-act="activeTick" data-id="${a.id}">−1 round</button></p>`).join('')}
+        <p class="small muted" style="margin:10px 0 0">Calculés depuis les armures portées (onglet Sac) et les sorts actifs (onglet Magie). Le bouclier vient de l'arme qui a l'atout <b>Bouclier</b>.</p>
       </section>
       <section class="card">
         <h2>Destin & Résilience</h2>
@@ -1117,7 +1118,7 @@ function spellCard(c, sp, i) {
   const prayer = isPrayer(sp);
   const learned = R.spellLearned(sp);
   const focus = +c.magicFocus || 0;
-  const cn = +sp.cn || 0;
+  const cn = R.spellCN(sp);
   const left = Math.max(0, cn - focus);
   const cost = R.spellCost(c, R.spellKind(sp));
   let btn;
@@ -1137,8 +1138,42 @@ function spellCard(c, sp, i) {
       </div>
       ${warn ? `<div class="small spell-warn">⚠ ${esc(warn)}</div>` : ''}
       <div class="spell-meta">${spellMeta(c, sp).map(esc).join(' · ')}${learned && !prayer && cn ? ` · <b>${focus ? `NI restant ${left}` : `NI ${cn}`}</b>` : ''}</div>
+      ${spellFxTags(c, sp)}
       ${sp.effect ? `<div class="spell-eff">${esc(sp.effect)}</div>` : ''}
+      ${store.spellDiffers(sp) ? `<button class="btn ghost small spell-relib" data-act="spellFromLib" data-i="${i}">${icon('library')} Reprendre de la bibliothèque</button>` : ''}
     </div>`;
+}
+// Après l'import d'une fiche : combien de sorts ont été repris de la bibliothèque
+function importSpellsNote() {
+  const s = store.lastImportSpells;
+  if (!s || (!s.filled && !s.missing.length)) return '';
+  return ` · ${s.filled} sort(s) repris de la bibliothèque${s.missing.length ? `, ${s.missing.length} absent(s) gardé(s) tel(s) quel(s)` : ''}`;
+}
+// Pastilles des effets calculés : dégâts du projectile, soin, PA ; « actif » si le sort dure encore
+function spellFxTags(c, sp) {
+  if (isPrayer(sp)) return '';
+  const fx = R.spellEffects(sp);
+  const tags = [];
+  if (fx.missile != null) tags.push(`💥 Dégâts ${fx.missile + R.charBonus(c, 'FM')} + DR`);
+  if (fx.heal) tags.push(`✚ Soin ${esc(fx.heal)}`);
+  if (fx.ap) tags.push(`🛡 +${fx.ap} PA`);
+  const act = (c.activeSpells || []).find((a) => a.name === sp.name);
+  if (act) tags.push(`⏳ Actif${act.left != null ? ` · ${act.left} round${act.left > 1 ? 's' : ''}` : ''}`);
+  return tags.length ? `<div class="spell-fx">${tags.map((t) => `<span class="badge soft">${t}</span>`).join('')}</div>` : '';
+}
+// Sorts actifs : compte à rebours en rounds, PA ajoutés aux points d'armure
+function activeSpellsCard(c) {
+  const list = c.activeSpells || [];
+  if (!list.length) return '';
+  return `<section class="card">
+    <h2>Sorts actifs</h2>
+    ${list.map((a) => `<div class="list-item"><span class="li-main"><div class="li-title">${esc(a.name)}</div>
+        <div class="li-sub">${a.left != null ? `<b>${a.left}</b> round${a.left > 1 ? 's' : ''} restant${a.left > 1 ? 's' : ''}` : esc(a.duration || 'en cours')}${a.ap ? ` · +${a.ap} PA partout` : ''}</div></span>
+        ${a.left != null ? `<button class="btn small ghost" data-act="activeTick" data-id="${a.id}" aria-label="Un round de moins">−1</button>` : ''}
+        <button class="icon-btn" data-act="activeEnd" data-id="${a.id}" aria-label="Terminer le sort">${icon('x')}</button></div>`).join('')}
+    ${list.some((a) => a.left != null) ? `<div class="add-row"><button class="btn small" data-act="activeRound">⏳ Fin du round (−1 à tous)</button></div>` : ''}
+    <p class="small muted" style="margin:8px 0 0">Un sort s'arrête tout seul à 0 round. Les PA comptent dans l'onglet Combat.</p>
+  </section>`;
 }
 
 function viewMagie(c) {
@@ -1149,6 +1184,13 @@ function viewMagie(c) {
   const skillStat = (label, sk) => sk
     ? stat(label, R.skillValue(c, sk), `data-act="rollSkill" data-id="${sk.id}" role="button"`)
     : stat(label, '—', '', '<div class="def-bonus">à ajouter</div>');
+  // Langue (Magick) et Focalisation, avec le bonus des objets en main (bâton +10…)
+  const mItems = R.magicItemBonuses(c);
+  const magicStat = (label, sk, kind, act) => {
+    if (!sk) return stat(label, '—', '', '<div class="def-bonus">à ajouter</div>');
+    const b = R.magicItemBonus(c, kind);
+    return stat(label, R.skillValue(c, sk) + b, `${act} role="button"`, b ? `<div class="def-bonus">${R.skillValue(c, sk)} +${b} objet</div>` : '');
+  };
   const idx = c.spells.map((sp, i) => i);
   const grimIdx = idx.filter((i) => !R.spellLearned(c.spells[i]));
   const spells = idx.filter((i) => R.spellLearned(c.spells[i])).map((i) => spellCard(c, c.spells[i], i)).join('')
@@ -1162,16 +1204,17 @@ function viewMagie(c) {
       <section class="card">
         <h2>Pouvoirs</h2>
         <div class="stats-row">
-          ${skillStat('Langue (Magick)', ms.cast)}
-          ${skillStat('Focalisation', ms.channel)}
+          ${magicStat('Langue (Magick)', ms.cast, 'cast', 'data-act="castTest"')}
+          ${magicStat('Focalisation', ms.channel, 'channel', 'data-act="channel"')}
           ${stat('FM / BFM', `${R.charValue(c, 'FM')}<small style="font-size:14px"> / ${R.charBonus(c, 'FM')}</small>`)}
         </div>
-        ${priest ? `<div class="stats-row" style="margin-top:8px">
-          ${skillStat('Prière', ms.pray)}
-          <div class="stat"><div class="sk">Péché</div><div class="sv">${stepper('sin', c.sin)}</div></div>
-          ${stat('Corruption', `${+c.corruption || 0}<small style="font-size:14px"> / ${R.corruptionMax(c)}</small>`)}
-        </div>` : ''}
-        <p class="small muted" style="margin:10px 0 0">Touche une compétence pour faire un test. Il en manque une ? Ajoute-la dans l'onglet Fiche (compétence groupée ou avancée).</p>
+        <div class="stats-row" style="margin-top:8px">
+          ${priest ? `${skillStat('Prière', ms.pray)}
+          <div class="stat"><div class="sk">Péché</div><div class="sv">${stepper('sin', c.sin)}</div></div>` : ''}
+          <div class="stat"><div class="sk">Corruption / ${R.corruptionMax(c)}</div><div class="sv">${stepper('corruption', c.corruption)}</div></div>
+        </div>
+        ${mItems.length ? `<div class="small" style="margin:10px 0 0">${mItems.map((b) => `<label class="row" style="margin:0 0 4px"><input type="checkbox" data-act="toggleMagicItem" data-k="${b.kind}" data-i="${b.i}" ${b.on ? 'checked' : ''} style="width:auto"> 🪄 ${esc(b.name)} en main : +${b.value} ${b.skill === 'channel' ? 'Focalisation' : 'Langue (Magick)'}</label>`).join('')}</div>` : ''}
+        <p class="small muted" style="margin:10px 0 0">Touche une compétence pour faire un test. Il en manque une ? Ajoute-la dans l'onglet Fiche (compétence groupée ou avancée). Un objet noté « +10 Focalisation » (arme ou objet du Sac) s'ajoute quand il est en main.</p>
       </section>
       <section class="card">
         <h2>Focalisation</h2>
@@ -1186,6 +1229,7 @@ function viewMagie(c) {
         </div>
         <p class="small muted" style="margin:8px 0 0">Chaque DR accumulé réduit d'autant le NI du prochain sort. Le compteur repart à 0 quand le sort est lancé.</p>
       </section>
+      ${activeSpellsCard(c)}
     </div>
     <section class="card">
       <h2>Sorts et prières</h2>
@@ -2609,6 +2653,39 @@ const A = {
     c.magicFocus = el.dataset.d === 'reset' ? 0 : Math.max(0, (+c.magicFocus || 0) + +el.dataset.d);
     commit();
   },
+  spellFromLib(el) {
+    const c = C(); const sp = c.spells[+el.dataset.i];
+    const t = sp && store.matchSpell(sp.name);
+    if (!t) return;
+    const ch = [];
+    if (String(sp.cn ?? '') !== String(t.cn ?? '')) ch.push(`NI ${esc(sp.cn || '–')} → <b>${esc(t.cn || '–')}</b>`);
+    for (const [k, label] of [['range', 'Portée'], ['target', 'Cible'], ['duration', 'Durée'], ['lore', 'Tradition']]) {
+      if ((sp[k] || '') !== (t[k] || '')) ch.push(`${label} : ${esc(sp[k] || '–')} → <b>${esc(t[k] || '–')}</b>`);
+    }
+    if ((sp.effect || '') !== (t.desc || '')) ch.push('Texte des effets remplacé par celui du livre');
+    if (sp.fx) ch.push('Effets calculés saisis à la main retirés (relus dans le nouveau texte)');
+    confirmDialog('Reprendre de la bibliothèque ?', `« ${esc(sp.name)} » prend les données de « ${esc(t.name)} » :<ul class="small">${ch.map((x) => `<li>${x}</li>`).join('')}</ul>Le statut (appris ou dans le grimoire) ne change pas.`, 'Reprendre', () => {
+      store.fillSpellFromLib(sp); commit(); toast(`${sp.name} : données de la bibliothèque`);
+    });
+  },
+  castTest() {
+    const c = C(); const sk = R.magicSkills(c).cast;
+    if (!sk) { toast('Ajoute la compétence Langue (Magick) dans la Fiche'); return; }
+    openRoll({ title: R.skillLabel(sk), label: R.skillLabel(sk), base: R.skillValue(c, sk), magic: 'cast' });
+  },
+  toggleMagicItem(el) {
+    const c = C(); const o = c[el.dataset.k]?.[+el.dataset.i];
+    if (!o) return;
+    if (el.checked) delete o.magicOff; else o.magicOff = true;
+    commit();
+  },
+  activeTick(el) { tickActive(C(), (a) => a.id === el.dataset.id); },
+  activeRound() { tickActive(C(), () => true); },
+  activeEnd(el) {
+    const c = C(); const a = (c.activeSpells || []).find((x) => x.id === el.dataset.id);
+    c.activeSpells = (c.activeSpells || []).filter((x) => x.id !== el.dataset.id); commit();
+    if (a) toast(`${a.name} : terminé`);
+  },
   channel() {
     const c = C(); const sk = R.magicSkills(c).channel;
     if (!sk) { toast('Ajoute la compétence Focalisation dans la Fiche'); return; }
@@ -2626,7 +2703,7 @@ const A = {
       title: `${prayer ? 'Prière' : 'Sort'} : ${sp.name}`,
       label: sk ? R.skillLabel(sk) : `${key} (sans ${prayer ? 'Prière' : 'Langue (Magick)'})`,
       base: sk ? R.skillValue(c, sk) : R.charValue(c, key),
-      spell: { ...sp, prayer, cn: +sp.cn || 0 },
+      spell: { ...sp, prayer, cn: R.spellCN(sp) },
     });
   },
   learnSpell(el) {
@@ -2943,6 +3020,7 @@ const A = {
     const c = C(); const i = +el.dataset.i;
     const s = c.spells[i] || { name: '', lore: '', cn: '', range: '', target: '', duration: '', effect: '' };
     const keys = ['lore', 'cn', 'range', 'target', 'duration'];
+    const fx0 = R.spellEffects(s);
     // Statut grimoire / appris : choisi à l'ajout, ou modifiable en mode libre (sinon on passe par l'XP)
     const canSetStatus = i < 0 || isFree();
     const learnedNow = i < 0 ? isFree() : R.spellLearned(s);
@@ -2957,6 +3035,8 @@ const A = {
         <div class="full" id="spellHint"></div>
         ${F.text('lore', 'Tradition', s.lore || '', 'full')}${F.text('cn', 'NI', s.cn)}${F.text('range', 'Portée', s.range)}
         ${F.text('target', 'Cible', s.target)}${F.text('duration', 'Durée', s.duration)}${F.area('effect', 'Effets', s.effect)}
+        <div class="flabel full">Effets calculés <span class="muted small">(devinés dans le texte, modifiables ; vide = aucun)</span></div>
+        ${F.text('fxMissile', 'Projectile magique : dégâts +', fx0.missile ?? '', '', 'inputmode="numeric" placeholder="ex. 12"')}${F.text('fxHeal', 'Soin (dés)', fx0.heal || '', '', 'placeholder="ex. 1d10"')}${F.text('fxAp', 'PA gagnés (partout)', fx0.ap || '', '', 'inputmode="numeric"')}
         ${statusField}
       </div>`,
       onOpen: (f) => {
@@ -2967,7 +3047,17 @@ const A = {
           if (!lib || i >= 0) return;
           for (const k of keys) f[k].value = lib[k] || '';
           f.effect.value = lib.desc || '';
+          autoFx();
         };
+        // Tant qu'on ne les a pas touchés, les effets calculés suivent le texte des effets
+        let touched = !!s.fx;
+        const autoFx = () => {
+          if (touched) return;
+          const fx = R.spellEffects({ effect: f.effect.value });
+          f.fxMissile.value = fx.missile ?? ''; f.fxHeal.value = fx.heal || ''; f.fxAp.value = fx.ap || '';
+        };
+        [f.fxMissile, f.fxHeal, f.fxAp].forEach((x) => x.addEventListener('input', () => { touched = true; }));
+        f.effect.addEventListener('input', autoFx);
         f.name.oninput = upd;
       },
       actions: [
@@ -2978,6 +3068,11 @@ const A = {
           s.name = (lib && R.norm(lib.name) === R.norm(f.name.value) ? lib.name : f.name.value.trim()) || 'Sort';
           for (const k of keys) s[k] = f[k].value.trim();
           s.effect = f.effect.value.trim();
+          // Effets : gardés tels quels s'ils diffèrent de ce que le texte donne, sinon recalculés à chaque fois
+          const fx = { missile: f.fxMissile.value.trim().replace(/^\+/, ''), heal: f.fxHeal.value.trim(), ap: f.fxAp.value.trim().replace(/^\+/, '') };
+          const auto = R.spellEffects({ effect: s.effect });
+          const same = String(auto.missile ?? '') === fx.missile && (auto.heal || '') === fx.heal.replace(/\s+/g, '').toLowerCase() && String(auto.ap || '') === fx.ap;
+          if (same) { delete s.fx; delete s.missile; delete s.heal; delete s.ap; } else Object.assign(s, { fx: true }, fx);
           if (canSetStatus) s.learned = f.learned.value === '1';
           if (i < 0) c.spells.push(s);
           commit();
@@ -3290,7 +3385,8 @@ const A = {
             toast(n?.careers != null ? `${n.careers} carrière(s) ajoutée(s) à la bibliothèque`
               : n?.talents != null ? `${n.talents} talent(s) ajouté(s) à la bibliothèque`
               : n?.spells != null ? `${n.spells} sort(s) ajouté(s) à la bibliothèque`
-              : `${n} personnage(s) importé(s)`);
+              : n?.miscasts != null ? `Tables d’incidents : ${n.miscasts} ligne(s) sur cet appareil`
+              : `${n} personnage(s) importé(s)${importSpellsNote()}`);
           } catch { toast('Fichier invalide'); }
         };
         if (f.querySelector('[data-m=duplicate]')) f.querySelector('[data-m=duplicate]').onclick = () => {
@@ -3550,11 +3646,108 @@ function suspense(el, html, done, ms = 1100) {
 }
 const rollingD100 = `<div class="roll-res rolling">${d100Dice(null, 'rolling')}<div class="roll-verdict muted">Les dés roulent…</div></div>`;
 
+// Retire un round aux sorts actifs choisis ; ceux qui tombent à 0 s'arrêtent
+function tickActive(c, pick) {
+  const ended = [];
+  c.activeSpells = (c.activeSpells || []).filter((a) => {
+    if (a.left == null || !pick(a)) return true;
+    a.left -= 1;
+    if (a.left > 0) return true;
+    ended.push(a.name); return false;
+  });
+  commit();
+  if (ended.length) toast(`Fin : ${ended.join(', ')}`);
+}
+
+// ---------- Résultat d'un sort :incantation critique, incident, dégâts, soin, DR en trop, sort actif ----------
+function castResultHtml(c, spell, r, o) {
+  const fx = R.spellEffects(spell);
+  const lines = [];
+  lines.push(`<div class="roll-line spell-out ${o.cast ? 'ok' : 'ko'}">${o.cast ? '✨ <b>Le sort est lancé !</b>' : '<b>Le sort ne part pas.</b>'} <span class="muted">(NI ${spell.cn}${o.focus ? ` − ${o.focus} focalisés = ${o.need}` : ''}, DR ${r.sl})</span></div>`);
+  if (o.critical) {
+    lines.push(`<div class="roll-line spell-crit"><b>Incantation critique !</b>${o.short ? ' Les DR ne suffisaient pas : « Pleine puissance » le lance quand même.' : ''} Choisis un effet :
+      <ul class="crit-list">${R.CRITICAL_CAST.map((x) => `<li><b>${esc(x.name)}</b> — ${esc(x.desc)}</li>`).join('')}</ul></div>`);
+  }
+  if (o.cast) {
+    if (o.surplus) lines.push(`<div class="roll-line">⬆ <b>${o.surplus} DR en trop</b> <span class="muted">— à dépenser pour améliorer le sort (portée, zone, durée, cibles… voir le texte du sort et le livre).</span></div>`);
+    if (fx.missile != null) {
+      const d = R.missileDamage(c, fx.missile, r.sl);
+      const hit = R.hitLocation(r.roll);
+      lines.push(`<div class="roll-line">🎯 Touché : <b>${hit.name}</b> <span class="muted">(${String(hit.n).padStart(2, '0')})</span></div>
+        <div class="roll-line">💥 Dégâts : <b>${d.total}</b> <span class="muted">(+${fx.missile} du sort, BFM ${d.wpb}, ${Math.max(0, r.sl)} DR) — avant BE et PA de la cible</span></div>`);
+    }
+    if (fx.heal && R.parseDice(fx.heal)) lines.push(`<div class="roll-line">✚ Soin <b>${esc(fx.heal)}</b> <button type="button" class="btn green small" data-mg="heal" data-f="${esc(fx.heal)}">${icon('die')} Lancer le soin</button><div class="mg-heal"></div></div>`);
+    if (R.spellLasts(spell)) {
+      const rounds = R.spellRounds(c, spell);
+      lines.push(`<div class="roll-line"><button type="button" class="btn small" data-mg="keep">⏳ Garder actif${rounds ? ` (${rounds} rounds)` : ''}</button>${fx.ap ? ` <span class="muted">+${fx.ap} PA partout tant qu'il dure</span>` : ''}</div>`);
+    }
+  }
+  if (o.miscast) lines.push(miscastHtml(o.miscast, r.fumble ? 'Maladresse en lançant le sort' : 'Incantation critique sans Diction instinctive'));
+  return lines.join('');
+}
+
+function miscastHtml(kind, why) {
+  return `<div class="roll-line miscast"><b>⚡ Incident ${kind === 'major' ? 'majeur' : 'mineur'}</b> <span class="muted">(${esc(why)})</span>
+    <div class="row" style="margin-top:6px;flex-wrap:wrap">
+      <button type="button" class="btn small" data-mg="miscast" data-k="${kind}">${icon('die')} Tirer l’incident</button>
+      ${kind === 'minor' ? '<button type="button" class="btn ghost small" data-mg="miscast" data-k="major">Table majeure</button>' : ''}
+      <button type="button" class="btn ghost small" data-mg="corrupt">+1 Corruption</button>
+    </div><div class="mg-miscast"></div></div>`;
+}
+
+function wireMagicResult(root, c, spell) {
+  if (!root) return;
+  root.querySelector('[data-mg=heal]')?.addEventListener('click', (e) => {
+    const r = R.rollDice(e.target.closest('button').dataset.f);
+    if (!r) return;
+    const max = R.maxWounds(c);
+    const cur = Math.min(c.health.wounds ?? max, max);
+    const gain = Math.max(0, Math.min(r.total, max - cur));
+    const box = root.querySelector('.mg-heal');
+    box.innerHTML = `<div class="row" style="margin-top:6px;flex-wrap:wrap"><b style="font-size:20px">${r.total}</b> Blessures soignées
+      <button type="button" class="btn green small" data-mg="healMe" ${gain ? '' : 'disabled'}>${gain ? `Sur moi : +${gain}` : 'Déjà au maximum'}</button>
+      <span class="small muted">ou annonce ${r.total} à la cible</span></div>`;
+    e.target.closest('button').disabled = true;
+    box.querySelector('[data-mg=healMe]')?.addEventListener('click', (ev) => {
+      c.health.wounds = cur + gain; commit(false);
+      ev.target.disabled = true; ev.target.textContent = `+${gain} Blessures (${c.health.wounds}/${max})`;
+    });
+  });
+  root.querySelector('[data-mg=keep]')?.addEventListener('click', (e) => {
+    const rounds = R.spellRounds(c, spell);
+    c.activeSpells ??= [];
+    c.activeSpells = c.activeSpells.filter((a) => a.name !== spell.name);
+    c.activeSpells.push({ id: R.uid(), name: spell.name, ap: R.spellEffects(spell).ap || 0, left: rounds, duration: spell.duration || '' });
+    commit(false);
+    e.target.disabled = true; e.target.textContent = '⏳ Actif (onglet Magie)';
+  });
+  root.querySelectorAll('[data-mg=miscast]').forEach((b) => b.addEventListener('click', () => {
+    const kind = b.dataset.k;
+    const roll = 1 + Math.floor(Math.random() * 100);
+    const table = store.miscasts()[kind];
+    const entry = R.miscastEntry(table, roll);
+    const box = b.closest('.miscast').querySelector('.mg-miscast');
+    const label = kind === 'major' ? 'majeurs' : 'mineurs';
+    box.innerHTML = `<div class="miscast-res"><div class="roll-die">${roll}</div><div>${entry
+      ? `<b>${esc(entry.name)}</b>${entry.desc ? `<div class="small">${esc(entry.desc)}</div>` : ''}${entry.corruption ? `<div class="small">+${entry.corruption} Corruption ajoutée.</div>` : ''}`
+      : `<span class="small">Table des incidents ${label} du livre, ligne <b>${roll}</b>.${table?.length ? '' : ' <span class="muted">(Importe une table « whfrp4-miscasts » pour voir le résultat ici.)</span>'}</span>`}</div></div>`;
+    if (entry?.corruption) { c.corruption = (+c.corruption || 0) + entry.corruption; commit(false); corruptionScare(c); }
+  }));
+  root.querySelector('[data-mg=corrupt]')?.addEventListener('click', (e) => {
+    c.corruption = (+c.corruption || 0) + 1; commit(false);
+    e.target.textContent = `Corruption : ${c.corruption} / ${R.corruptionMax(c)}`;
+    corruptionScare(c);
+  });
+}
+
 // ---------- Lanceur de dés ----------
-function openRoll({ title, label, base, combat = false, weapon = null, parryWeapon = null, spell = null, channel = false }) {
+function openRoll({ title, label, base, combat = false, weapon = null, parryWeapon = null, spell = null, channel = false, magic = null }) {
   const c = C();
   const adv = +c.health.advantage || 0;
   let last = null;
+  // Objets qui aident la magie (bâton +10 Focalisation…) : cochés s'ils sont en main
+  const magicSkill = spell && !spell.prayer ? 'cast' : channel ? 'channel' : magic;
+  const mItems = magicSkill ? R.magicItemBonuses(c).filter((b) => b.skill === magicSkill) : [];
   openDialog({
     title,
     body: `<p class="small muted" style="margin-top:0">${esc(label)} : <b>${base}</b></p>
@@ -3562,6 +3755,7 @@ function openRoll({ title, label, base, combat = false, weapon = null, parryWeap
         ${F.select('diff', 'Difficulté', '0', R.DIFFICULTIES)}
         ${F.num('mod', 'Autre modificateur', 0)}
       </div>
+      ${mItems.map((b, k) => `<label class="row small" style="margin:0 0 8px"><input type="checkbox" name="mItem" data-k="${k}" ${b.on ? 'checked' : ''} style="width:auto"> 🪄 ${esc(b.name)} en main : +${b.value}</label>`).join('')}
       ${combat && adv ? `<label class="row small" style="margin:0 0 8px"><input type="checkbox" name="useAdv" checked style="width:auto"> Avantage : +${adv * 10}</label>` : ''}
       ${weapon && R.hasQuality(weapon, 'acc10') ? `<label class="row small" style="margin:0 0 8px"><input type="checkbox" name="useAcc" checked style="width:auto"> ⚙ Précise : +10</label>` : ''}
       <div class="roll-target">Cible : <b id="rTarget"></b></div>
@@ -3572,8 +3766,15 @@ function openRoll({ title, label, base, combat = false, weapon = null, parryWeap
       </div>
       <div id="rResult"></div>`,
     onOpen: (f) => {
-      const target = () => Math.max(0, base + num(f.diff.value) + num(f.mod.value) + (f.useAdv?.checked ? adv * 10 : 0) + (f.useAcc?.checked ? 10 : 0));
+      const itemBonus = () => [...f.querySelectorAll('[name=mItem]')].reduce((t, x) => t + (x.checked ? mItems[+x.dataset.k].value : 0), 0);
+      const target = () => Math.max(0, base + num(f.diff.value) + num(f.mod.value) + (f.useAdv?.checked ? adv * 10 : 0) + (f.useAcc?.checked ? 10 : 0) + itemBonus());
       const showTarget = () => { f.querySelector('#rTarget').textContent = target(); };
+      // Le choix « en main » est gardé sur l'objet pour les prochains tests
+      f.querySelectorAll('[name=mItem]').forEach((x) => x.addEventListener('change', () => {
+        const b = mItems[+x.dataset.k]; const o = c[b.kind][b.i];
+        if (o) { if (x.checked) delete o.magicOff; else o.magicOff = true; commit(false); }
+        showTarget();
+      }));
       [f.diff, f.mod, f.useAdv, f.useAcc].forEach((x) => x?.addEventListener('input', showTarget));
       [f.useAdv, f.useAcc].forEach((x) => x?.addEventListener('change', showTarget));
       f.diff.addEventListener('change', showTarget);
@@ -3599,11 +3800,9 @@ function openRoll({ title, label, base, combat = false, weapon = null, parryWeap
         }
         // Sort : NI à atteindre (réduit par la focalisation) ; prière : réussite simple ; focalisation : DR ajoutés au compteur
         if (spell && !spell.prayer) {
-          const focus = +c.magicFocus || 0;
-          const need = Math.max(0, spell.cn - focus);
-          const cast = r.success && r.sl >= need;
-          extra += `<div class="roll-line spell-out ${cast ? 'ok' : 'ko'}">${cast ? '✨ <b>Le sort est lancé !</b>' : '<b>Le sort ne part pas.</b>'} <span class="muted">(NI ${spell.cn}${focus ? ` − ${focus} focalisés = ${need}` : ''}, DR ${r.sl})</span></div>`;
-          if (cast && focus) { c.magicFocus = 0; commit(false); extra += '<div class="roll-line small muted">Focalisation remise à 0.</div>'; }
+          const o = R.castOutcome(c, spell.cn, r);
+          extra += castResultHtml(c, spell, r, o);
+          if (o.cast && o.focus) { c.magicFocus = 0; commit(false); extra += '<div class="roll-line small muted">Focalisation remise à 0.</div>'; }
         }
         if (spell && spell.prayer) {
           extra += `<div class="roll-line spell-out ${r.success ? 'ok' : 'ko'}">${r.success ? '🙏 <b>La prière est entendue.</b>' : '<b>La prière reste sans réponse.</b>'} <span class="muted">(DR ${r.sl})</span></div>`;
@@ -3614,8 +3813,9 @@ function openRoll({ title, label, base, combat = false, weapon = null, parryWeap
             c.magicFocus = (+c.magicFocus || 0) + add; commit(false);
             extra += `<div class="roll-line spell-out ok">+${add} DR focalisés : total <b>${c.magicFocus}</b>.</div>`;
           } else extra += '<div class="roll-line spell-out ko">La focalisation échoue.</div>';
+          if (r.fumble) extra += miscastHtml('minor', 'Maladresse en focalisant');
         }
-        if ((spell || channel) && r.roll < 100 && r.roll % 11 === 0) extra += '<div class="roll-line"><b>Double !</b> Risque d’incident (ou de colère divine pour une prière) : voir le livre.</div>';
+        if (spell?.prayer && r.roll < 100 && r.roll % 11 === 0) extra += '<div class="roll-line"><b>Double !</b> Risque de colère divine : voir le livre.</div>';
         // Rappels des autres atouts / défauts de l'arme
         const remind = weapon || parryWeapon;
         if (remind) {
@@ -3639,6 +3839,7 @@ function openRoll({ title, label, base, combat = false, weapon = null, parryWeap
           const roll = 1 + Math.floor(Math.random() * 100);
           suspense(f.querySelector('#rResult'), rollingD100, () => show(roll));
         });
+        wireMagicResult(f.querySelector('#rResult'), c, spell);
         f.querySelector('#rAdv')?.addEventListener('click', (e) => {
           c.health.advantage = (+c.health.advantage || 0) + 1; commit(false);
           e.target.disabled = true; e.target.textContent = `Avantage : ${c.health.advantage}`;

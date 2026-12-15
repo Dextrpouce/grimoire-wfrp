@@ -911,3 +911,12 @@ textarea.pz-text { flex: 1; resize: none; }
 .dice.rolling .die:nth-child(even) { animation-duration: .29s; animation-direction: reverse; }
 .dice.rolling .die:nth-child(3n) { animation-duration: .35s; }
 @media (prefers-reduced-motion: reduce) { .die, .dice.rolling .die { animation: none; } }
+
+/* Magie : effets calculés, incantation critique, incidents */
+.spell-fx { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.spell-crit { padding: 8px 10px; border-radius: 10px; background: rgba(184, 137, 47, .14); border: 1px solid var(--gold); }
+.crit-list { margin: 6px 0 0; padding-left: 18px; font-size: 14px; }
+.miscast { padding: 8px 10px; border-radius: 10px; background: rgba(120, 30, 90, .1); border: 1px solid rgba(120, 30, 90, .45); }
+.miscast-res { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.miscast-res .roll-die { flex: none; }
+.spell-relib { margin-top: 8px; }

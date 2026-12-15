@@ -11,6 +11,7 @@ function load(key, fallback) {
 }
 
 const LIB_KEY = 'whfrp4.careers';
+const MISCAST_KEY = 'whfrp4.miscasts';
 const data = load(DATA_KEY, { characters: {}, deleted: {} });
 // Bibliothèques partagées : carrières et talents ({id: modèle}) + identifiants supprimés à envoyer
 const lib = load(LIB_KEY, { careers: {}, removed: [] });
@@ -25,6 +26,8 @@ const LIBS = {
 };
 const libUid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 const normName = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+// Clé de comparaison souple des noms de sorts : sans accents, majuscules, article de tête ni ponctuation
+const spellKey = (s) => normName(s).replace(/[’`]/g, "'").replace(/^(la |le |les |l')/, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const persistLib = () => localStorage.setItem(LIB_KEY, JSON.stringify(lib));
 const meta = load(META_KEY, { currentId: null, firebase: null, dirty: false, lastSync: 0, lastPush: 0 });
 // Anciens personnages provisoires jamais modifiés (créés automatiquement) : on les retire
@@ -130,11 +133,48 @@ export const store = {
     const all = this.spells().filter((t) => normName(t.name) === n);
     return all.find((t) => this.canEditCareer(t)) || all[0] || null;
   },
+  // Sort de la bibliothèque qui correspond au nom d'un sort de fiche, même écrit un peu autrement
+  // (« Lance d'ambre » = « La lance d'Ambre ») : nom exact d'abord, puis sans article ni ponctuation
+  matchSpell(name) {
+    const exact = this.findSpell(name);
+    if (exact) return exact;
+    const k = spellKey(name);
+    if (!k) return null;
+    const all = this.spells().filter((t) => spellKey(t.name) === k);
+    return all.find((t) => this.canEditCareer(t)) || all[0] || null;
+  },
+  // Les données du sort dans la bibliothèque diffèrent-elles de celles de la fiche ?
+  spellDiffers(sp, t = this.matchSpell(sp.name)) {
+    if (!t) return false;
+    const same = (a, b) => String(a ?? '').trim() === String(b ?? '').trim();
+    return !(same(sp.name, t.name) && same(sp.lore, t.lore) && same(sp.cn, t.cn) && same(sp.range, t.range)
+      && same(sp.target, t.target) && same(sp.duration, t.duration) && same(sp.effect, t.desc)) || !!sp.fx;
+  },
+  // Recopie dans un sort de fiche les données de la bibliothèque ; garde son statut (appris ou dans le grimoire).
+  // Les effets saisis à la main sont retirés : ils seront relus dans le texte du livre.
+  fillSpellFromLib(sp) {
+    const t = this.matchSpell(sp.name);
+    if (!t) return false;
+    Object.assign(sp, { name: t.name, lore: t.lore || '', cn: String(t.cn ?? ''), range: t.range || '', target: t.target || '', duration: t.duration || '', effect: t.desc || '' });
+    delete sp.fx; delete sp.missile; delete sp.heal; delete sp.ap;
+    return true;
+  },
   saveSpell(tpl) { return libSave('spells', tpl); },
   removeSpell(id) { return libRemove('spells', id); },
+  // ----- Tables d'incidents magiques (sur cet appareil) : { minor: [{min,max,name,desc,corruption}], major: [...] } -----
+  miscasts() { return load(MISCAST_KEY, { minor: [], major: [] }); },
   exportAll() { return JSON.stringify({ format: 'whfrp4', version: 1, ...data }, null, 2); },
   importAll(json) {
     const incoming = JSON.parse(json);
+    // Fichier de tables d'incidents : { format: 'whfrp4-miscasts', minor: [...], major: [...] }
+    if (incoming.format === 'whfrp4-miscasts') {
+      const clean = (list) => (Array.isArray(list) ? list : []).filter((e) => e && e.name && +e.min >= 1 && +e.max >= +e.min)
+        .map((e) => ({ min: +e.min, max: +e.max, name: String(e.name), desc: String(e.desc || ''), corruption: +e.corruption || 0 }));
+      const cur = this.miscasts();
+      const next = { minor: incoming.minor ? clean(incoming.minor) : cur.minor, major: incoming.major ? clean(incoming.major) : cur.major };
+      localStorage.setItem(MISCAST_KEY, JSON.stringify(next));
+      return { miscasts: next.minor.length + next.major.length };
+    }
     // Fichier de carrières : { format: 'whfrp4-careers', careers: [...] }
     if (incoming.format === 'whfrp4-careers') {
       let n = 0;
@@ -196,9 +236,15 @@ export const store = {
     }
     const chars = incoming.characters ? Object.values(incoming.characters) : [incoming];
     let n = 0;
+    this.lastImportSpells = { filled: 0, missing: [] };
     for (const c of chars) {
       if (!c?.id || !c.chars) continue;
       upgradeCharacter(c);
+      // Sorts : les données de la bibliothèque remplacent celles du fichier quand le sort y est
+      for (const sp of c.spells || []) {
+        if (this.fillSpellFromLib(sp)) this.lastImportSpells.filled++;
+        else this.lastImportSpells.missing.push(sp.name);
+      }
       c.updatedAt = Date.now();
       data.characters[c.id] = c;
       delete data.deleted[c.id];
