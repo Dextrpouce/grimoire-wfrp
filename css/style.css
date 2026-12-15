@@ -898,7 +898,7 @@ textarea.pz-text { flex: 1; resize: none; }
 .die .face > * { fill: var(--die-fill); stroke: var(--die-line); stroke-width: 3; stroke-linejoin: round; }
 .die .edge > * { fill: none; stroke: var(--die-line); stroke-width: 1.4; stroke-linejoin: round; opacity: .4; }
 .die b { position: relative; font-weight: 700; color: var(--die-ink); line-height: 1; text-shadow: 0 1px 0 rgba(255, 255, 255, .5); }
-.die.d4 b { margin-top: 26%; } .die.d10 b { margin-top: -6%; } .die.d8 b, .die.d12 b { margin-top: 4%; }
+.die.d4 b { margin-top: 26%; } .die.d10 b { margin-top: -4%; } .die.d8 b, .die.d12 b { margin-top: 4%; }
 .die.small { width: 42px; height: 42px; font-size: 18px; }
 .dice.pct .die.tens { --die-fill: #f1cf7c; --die-line: #8a5d0c; --die-ink: #3a2405; }
 .roll-res.ko .dice.pct .die { --die-line: var(--blood); }
