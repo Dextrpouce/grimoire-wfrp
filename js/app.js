@@ -205,7 +205,7 @@ function careerTalentState(c, entry, levelIdx) {
   // Talent « au choix » : chaque nouvelle précision repart de zéro
   const times = choice ? 0 : owned.reduce((n, t) => n + (+t.times || 0), 0);
   const atMax = !choice && max != null && times >= max;
-  return { owned, choice, max, times, atMax, future: levelIdx + 1 > R.careerLevel(c), cost: R.talentCost(times, true) };
+  return { owned, choice, max, times, atMax, future: levelIdx + 1 > R.careerLevel(c), cost: R.talentCost(times, true, c) };
 }
 // Ordre d'affichage : échelon actuel, puis les précédents, puis les suivants
 function careerLevelOrder(c) {
@@ -215,7 +215,23 @@ function careerLevelOrder(c) {
 function ownedLabel(st) {
   return st.owned.length ? `✓ ${st.owned.map((t) => `${esc(t.name)}${+t.times > 1 ? ` ×${t.times}` : ''}`).join(', ')}` : '';
 }
-function careerTalentPicker(c, buying) {
+// Ligne d'un talent de carrière dans le Progrès : nom, déjà pris, achat au prix normal
+function careerTalentLine(c, e, li) {
+  const st = careerTalentState(c, e, li);
+  const can = !st.atMax && st.cost <= avail(c);
+  return `<div class="ct-line"><button type="button" class="ct-n ct-info" data-act="careerTalentInfo" data-entry="${esc(e)}" data-l="${li}">
+      <span class="ct-name">${esc(e)} <span class="ct-i" aria-hidden="true">ⓘ</span></span>${st.owned.length ? `<span class="small muted ct-own">${ownedLabel(st)}${st.atMax ? ' · maximum atteint' : ''}</span>` : ''}${talentExcerpt(e)}</button>
+    ${st.atMax ? '<span class="ct-max">max</span>'
+      : c.freeTalent && !st.future ? `<button class="btn small gold" data-act="takeFreeTalent" data-entry="${esc(e)}">🎁 Prendre</button>`
+      : !ui.levelUp ? '' : `<button class="btn small ${can ? 'gold' : 'ghost'}" data-act="buyCareerTalent" data-entry="${esc(e)}" ${can ? '' : 'disabled'}>${icon('plus')} ${st.cost} XP</button>`}</div>`;
+}
+// Carte « talent offert » du Progrès, tant qu'il n'a pas été choisi
+function freeTalentBanner(c) {
+  if (!c.freeTalent) return '';
+  return `<div class="lvl-banner" style="margin:10px 0">🎁 <span><b>Talent offert</b> pour l'arrivée à l'échelon ${c.freeTalent} : choisis-en un de cet échelon ou d'un échelon plus bas (bouton « Prendre » ci-dessous). Les autres restent à acheter avec ton XP.
+    <button class="btn small gold" data-act="takeFreeTalent">Choisir</button> <button class="btn small ghost" data-act="dropFreeTalent">Déjà réglé</button></span></div>`;
+}
+function careerTalentPicker(c, buying, gift = false) {
   if (!c.career?.name) return '';
   const lvl = R.careerLevel(c);
   const levels = careerLevelOrder(c).map((i) => {
@@ -226,7 +242,7 @@ function careerTalentPicker(c, buying) {
       const off = st.future || st.atMax;
       const status = st.future ? 'plus tard'
         : st.atMax ? `✓ max ${st.times}/${st.max}`
-        : [ownedLabel(st), buying ? `<b class="${st.cost > avail(c) ? 'bad' : ''}">${st.cost} XP</b>` : ''].filter(Boolean).join(' · ');
+        : [ownedLabel(st), gift ? '<b>🎁 offert</b>' : buying ? `<b class="${st.cost > avail(c) ? 'bad' : ''}">${st.cost} XP</b>` : ''].filter(Boolean).join(' · ');
       return `<button type="button" class="ct-row ${off ? 'off' : ''}" data-entry="${esc(e)}" ${off ? 'disabled' : ''}>
         <span class="ct-n"><span>${esc(e)}${i + 1 === lvl ? ' <span class="career-mark" title="Un talent de l’échelon actuel est nécessaire pour le terminer">◆</span>' : ''}</span>${talentExcerpt(e)}</span>
         <span class="ct-s">${status}</span></button>`;
@@ -307,10 +323,11 @@ function undoLast(c) {
     if (u.type === 'talent') {
       const i = c.talents.findIndex((t) => R.norm(t.name) === R.norm(u.name));
       if (i >= 0) { c.talents[i].times--; if (c.talents[i].times <= 0) c.talents.splice(i, 1); }
+      if (u.free) c.freeTalent = u.free; // talent offert : de nouveau à choisir
     }
     if (u.type === 'spell') { const sp = c.spells.find((x) => R.norm(x.name) === R.norm(u.name)); if (sp) sp.learned = false; }
-    if (u.type === 'level') c.career.level = u.prev;
-    if (u.type === 'career') { c.career = u.prevCareer; c.careerHistory.pop(); if ('prevClass' in u) c.className = u.prevClass; }
+    if (u.type === 'level') { c.career.level = u.prev; c.freeTalent = u.prevFree ?? null; }
+    if (u.type === 'career') { c.freeTalent = u.prevFree ?? null; c.career = u.prevCareer; c.careerHistory.pop(); if ('prevClass' in u) c.className = u.prevClass; }
   }
   e.undone = true;
   toast(`Annulé : ${e.label}`);
@@ -318,7 +335,7 @@ function undoLast(c) {
 }
 
 const plusBtn = (c, cost, act, data, inCareer = true) => (cost <= avail(c)
-  ? `<button class="plus ${inCareer ? '' : 'out'}" data-act="${act}" ${data} title="${inCareer ? '' : 'Hors carrière : coût doublé'}">${icon('plus')}${cost}</button>`
+  ? `<button class="plus ${inCareer ? '' : 'out'}" data-act="${act}" ${data} title="${inCareer ? '' : 'Hors carrière : coût doublé, seulement avec l’accord du MJ'}">${icon('plus')}${cost}</button>`
   : `<span class="cost-na" title="Il te manque ${cost - avail(c)} XP">${icon('plus')}${cost}</span>`);
 
 // ================= Rendu =================
@@ -350,7 +367,7 @@ function render() {
   $app.innerHTML = `<div class="shell ${ui.levelUp ? 'lvl' : ''} ${isFree() ? 'free' : ''}">
     ${topbar(c)}
     ${isFree() ? `<div class="lvl-banner free-banner">${icon('edit')}<span><b>Mode libre</b> — les modifications ne coûtent pas d’XP. Touche une valeur pour la changer. <button class="btn small ghost" data-act="setMode" data-m="normal">Terminer</button></span></div>` : ''}
-    ${ui.levelUp ? `<div class="lvl-banner">${icon('star')}<span><b>Mode progression</b> — ${avail(c)} XP à dépenser. Les boutons <b>+</b> dorés apparaissent quand tu as assez d'XP ; les rosés sont hors carrière (coût ×2).</span></div>` : ''}
+    ${ui.levelUp ? `<div class="lvl-banner">${icon('star')}<span><b>Mode progression</b> — ${avail(c)} XP à dépenser. Les boutons <b>+</b> dorés apparaissent quand tu as assez d'XP ; les rosés sont hors carrière (coût ×2, seulement avec l’accord du MJ).</span></div>` : ''}
     <main>${VIEWS[ui.tab](c)}</main>
     <nav class="tabs">${TABS.filter(([k]) => k !== 'magie' || R.isCaster(c)).map(([k, l, i]) => `<button class="${ui.tab === k ? 'active' : ''}" data-act="tab" data-tab="${k}">${icon(i)}<span>${l}</span></button>`).join('')}</nav>
   </div>`;
@@ -424,7 +441,7 @@ function viewFiche(c) {
     return `<div class="list-item" data-act="editTalent" data-i="${i}" role="button">
       ${talentLevel(t, max, inC)}
       <span class="li-main"><div class="li-title">${esc(t.name)}${inC ? ' <span class="career-mark" style="color:var(--gold);font-size:10px">◆</span>' : ''}</div>${desc ? `<div class="li-sub">${esc(desc)}</div>` : ''}${info?.tests && info.tests !== 'Aucun' ? `<div class="small muted">Tests : ${esc(info.tests)}</div>` : ''}</span>
-      ${ui.levelUp ? (atMax ? '<span class="cost-na">max</span>' : plusBtn(c, R.talentCost(+t.times || 0, inC), 'buyTalent', `data-i="${i}"`, inC)) : ''}
+      ${ui.levelUp ? (atMax ? '<span class="cost-na">max</span>' : plusBtn(c, R.talentCost(+t.times || 0, inC, c), 'buyTalent', `data-i="${i}"`, inC)) : ''}
     </div>`;
   }).join('') || '<div class="empty">Aucun talent pour l\'instant.</div>';
 
@@ -510,9 +527,10 @@ function viewSante(c) {
     if (R.hasQuality(w, 'acc10')) bonus.push(['+10', 'Précise']);
     if (adv) bonus.push([`+${adv * 10}`, 'Avantage']);
     const eff = ws.value + (R.hasQuality(w, 'acc10') ? 10 : 0) + adv * 10;
-    const detail = bonus.length
+    const tdb = d != null ? R.talentDamageBonus(c, w) : { names: [] };
+    const detail = (bonus.length
       ? `<div class="atk-bonus">${ws.value} ${bonus.map(([v, n]) => `<b>${v}</b> ${n}`).join(' ')}</div>`
-      : '';
+      : '') + (tdb.names.length ? `<div class="atk-bonus">Dégâts : ${tdb.names.map((x) => `<b>${esc(x.split(' ')[0])}</b> ${esc(x.split(' ').slice(1).join(' '))}`).join(' ')}</div>` : '');
     return `<div class="attack" data-act="rollAttack" data-i="${i}" role="button">
       <div class="atk-main"><div class="li-title">${esc(w.name)}</div>
         <div class="li-sub">${esc(ws.label)}${w.reach ? ` · ${esc(w.reach)}` : ''}</div>
@@ -704,7 +722,7 @@ function viewSac(c) {
   const weapons = c.weapons.map((w, i) => {
     const d = R.weaponDamage(c, w);
     return `<div class="list-item weapon" data-act="editWeapon" data-i="${i}" role="button"><span class="li-main">
-      <div class="li-title">${esc(w.name)}<span class="dmg">${d != null ? `${d} <small class="muted">(${esc(w.damage)})</small>` : esc(w.damage)}</span></div>
+      <div class="li-title">${esc(w.name)}<span class="dmg">${d != null ? `${d} <small class="muted">(${esc([w.damage, ...R.talentDamageBonus(c, w).names].join(', '))})</small>` : esc(w.damage)}</span></div>
       <div class="li-sub">${[w.group, w.reach, w.qualities].filter(Boolean).map(esc).join(' · ')}${w.enc ? ` · Enc ${w.enc}` : ''}</div>
     </span></div>`;
   }).join('') || '<div class="empty">Aucune arme.</div>';
@@ -770,6 +788,11 @@ function advisorTip(c, plan, best) {
   const xp = avail(c);
   const lvl = R.careerLevel(c);
   const firstOk = best.find((b) => b.cost <= xp);
+  const gift = best.find((b) => b.kind === 'gift');
+  const giftTip = gift ? `🎁 Choisis d’abord ton <b>talent offert</b> (suggestion : ${esc(gift.title)}). ` : '';
+  return giftTip + advisorTipRest(c, plan, best, xp, lvl, firstOk && firstOk.kind === 'gift' ? best.find((b) => b.kind !== 'gift' && b.cost <= xp) : firstOk);
+}
+function advisorTipRest(c, plan, best, xp, lvl, firstOk) {
   if (plan && plan.complete) {
     return lvl < 4 && xp >= R.LEVEL_UP_COST ? `Ton échelon est terminé : passe à l’échelon ${lvl + 1} (<b>${R.LEVEL_UP_COST} XP</b>), dans la carte Carrière.`
       : `Ton échelon est terminé.${firstOk ? ` Bon achat du moment : <b>${esc(firstOk.buyLabel || firstOk.title)}</b> (${firstOk.cost} XP).` : ''}`;
@@ -784,6 +807,7 @@ function advisorTip(c, plan, best) {
   return firstOk ? `Bon achat du moment : <b>${esc(firstOk.buyLabel || firstOk.title)}</b> (${firstOk.cost} XP).` : 'Gagne un peu d’XP : les conseils s’affichent selon ce que tu peux acheter.';
 }
 const advBuyBtn = (c, it, label = it.label || it.title) => {
+  if (it.kind === 'gift') return `<button class="btn small gold adv-buy" data-act="advBuy" data-id="${esc(it.id)}" aria-label="Prendre ${esc(label)}, offert">🎁 Prendre</button>`;
   const ok = it.cost <= avail(c);
   return `<button class="btn small ${ok ? 'gold' : 'ghost'} adv-buy" data-act="advBuy" data-id="${esc(it.id)}" ${ok ? '' : 'disabled'}
     aria-label="Acheter ${esc(label)}, ${it.cost} XP" title="${ok ? '' : `Il te manque ${it.cost - avail(c)} XP`}">${it.cost} XP</button>`;
@@ -803,11 +827,11 @@ function viewAdvisor(c) {
     ${p.talentsNeeded ? line(p.talentsOk.length > 0, 'Talent de l’échelon', p.talentsOk.length ? `✓ ${esc(p.talentsOk.join(', '))}` : 'à prendre') : ''}
     <div class="adv-bar" role="img" aria-label="${plan.total} XP nécessaires, ${xp} XP disponibles"><span style="width:${Math.min(100, plan.total ? Math.round((xp / plan.total) * 100) : 100)}%" class="${plan.total <= xp ? 'ok' : ''}"></span></div>
     <div class="adv-cond small"><b class="${plan.total <= xp ? 'ok' : 'miss'}">${plan.total <= xp ? 'Faisable maintenant' : `Il manque ${plan.total - xp} XP`}</b><span class="muted">coût ${plan.total} XP · tu as ${xp}</span></div>
-    <div class="ct-list adv-list">${plan.items.map((it) => `<div class="ct-line"><div class="ct-n">${esc(it.label)}<div class="small muted">${it.kind === 'talent' ? esc(it.detail) : `${it.from} → ${it.to} augm. · ${it.detail}`}</div>${it.kind === 'talent' ? talentExcerpt(it.entry) : ''}</div>${advBuyBtn(c, it)}</div>`).join('')}</div>
+    <div class="ct-list adv-list">${plan.items.map((it) => `<div class="ct-line"><div class="ct-n">${esc(it.label)}<div class="small muted">${it.kind === 'talent' || it.kind === 'gift' ? esc(it.detail) : `${it.from} → ${it.to} augm. · ${it.detail}`}</div>${it.kind === 'talent' || it.kind === 'gift' ? talentExcerpt(it.entry) : ''}</div>${advBuyBtn(c, it)}</div>`).join('')}</div>
     ${plan.missingSkills && plan.skillsCandidates > plan.missingSkills ? `<p class="small muted adv-note">${plan.missingSkills > 1 ? `Les ${plan.missingSkills} compétences les moins chères` : 'La compétence la moins chère'} parmi les ${plan.skillsCandidates} qui ne sont pas encore à ${p.need}.</p>` : ''}
     ${plan.skillsShort ? `<p class="small adv-note bad">Il manque ${plan.skillsShort} compétence(s) de carrière sur ta fiche : ajoute-les (mode libre) pour pouvoir terminer l’échelon.</p>` : ''}
     ${plan.items.length > 1 ? `<button class="btn block ${plan.total <= xp ? '' : 'ghost'}" data-act="advBuyAll" ${plan.total <= xp ? '' : 'disabled'}>Acheter les ${plan.items.length} · ${plan.total} XP</button>` : ''}` : '';
-  const tags = { Talent: 'talent', Seuil: 'seuil', Comparer: 'cmp', 'Pas cher': 'cheap', Palier: 'palier' };
+  const tags = { Talent: 'talent', Offert: 'talent', Sort: 'talent', Seuil: 'seuil', Comparer: 'cmp', 'Pas cher': 'cheap', Palier: 'palier' };
   const bestHtml = best.length || warn.length ? `
     <h3>${finish ? '2. ' : ''}Meilleurs rapports</h3>
     <p class="small muted adv-sub">Classés selon ce que chaque XP te rapporte.</p>
@@ -828,6 +852,8 @@ function viewAdvisor(c) {
 // Achète une suggestion : toutes les augmentations nécessaires, une par une (chacune annulable)
 function buyAdvice(c, it) {
   if (it.kind === 'talent') { A.buyCareerTalent({ dataset: { entry: it.entry } }); return 'dialog'; }
+  if (it.kind === 'gift') { A.takeFreeTalent({ dataset: { entry: it.entry } }); return 'dialog'; }
+  if (it.kind === 'spell') { A.learnSpell({ dataset: { i: it.spellIndex } }); return 'dialog'; }
   let n = 0;
   if (it.kind === 'char') {
     const ch = c.chars[it.key]; const inC = R.charInCareer(c, it.key);
@@ -889,13 +915,18 @@ function viewProg(c) {
           ${check(p.chars.length && p.charsOk.length === p.chars.length, `Caractéristiques de carrière : ${p.charsOk.length} / ${p.chars.length}${p.chars.length ? ` <span class="muted small">(${p.chars.join(', ')})</span>` : ''}`)}
           ${check(p.skillsOk.length >= p.skillsNeeded && p.skillsNeeded > 0, `Compétences de carrière : ${p.skillsOk.length} / ${p.skillsNeeded}`)}
           ${check(p.talentsOk.length >= p.talentsNeeded, `Talent de l'échelon : ${p.talentsOk.length ? esc(p.talentsOk.join(', ')) : `0 / ${p.talentsNeeded}`}`)}
-          ${(L.talents || []).length ? `<h3>Talents de l'échelon ${lvl}</h3><div class="ct-list">${L.talents.map((e) => {
-            const st = careerTalentState(c, e, lvl - 1);
-            const can = !st.atMax && st.cost <= avail(c);
-            return `<div class="ct-line"><button type="button" class="ct-n ct-info" data-act="careerTalentInfo" data-entry="${esc(e)}" data-l="${lvl - 1}">
-                <span class="ct-name">${esc(e)} <span class="ct-i" aria-hidden="true">ⓘ</span></span>${st.owned.length ? `<span class="small muted ct-own">${ownedLabel(st)}${st.atMax ? ' · maximum atteint' : ''}</span>` : ''}${talentExcerpt(e)}</button>
-              ${st.atMax ? '<span class="ct-max">max</span>' : !ui.levelUp ? '' : `<button class="btn small ${can ? 'gold' : 'ghost'}" data-act="buyCareerTalent" data-entry="${esc(e)}" ${can ? '' : 'disabled'}>${icon('plus')} ${st.cost} XP</button>`}</div>`;
-          }).join('')}</div>` : ''}
+          ${freeTalentBanner(c)}
+          ${(L.talents || []).length ? `<h3>Talents de l'échelon ${lvl}</h3><div class="ct-list">${L.talents.map((e) => careerTalentLine(c, e, lvl - 1)).join('')}</div>` : ''}
+          ${(() => {
+            // Talents des échelons précédents : toujours dans la carrière, au prix normal
+            const seen = new Set((L.talents || []).map(R.norm));
+            const prev = [];
+            for (let li = lvl - 2; li >= 0; li--) {
+              for (const e of c.career.levels[li]?.talents || []) if (!seen.has(R.norm(e))) { seen.add(R.norm(e)); prev.push([e, li]); }
+            }
+            return prev.length ? `<h3>Talents des échelons précédents</h3><p class="small muted" style="margin:0 0 6px">Toujours accessibles au prix normal (dans ta carrière).</p>
+              <div class="ct-list">${prev.map(([e, li]) => careerTalentLine(c, e, li)).join('')}</div>` : '';
+          })()}
           <div class="row" style="margin-top:12px">
             ${lvl < 4 ? `<button class="btn gold" style="flex:1" data-act="nextLevel" ${p.complete && avail(c) >= R.LEVEL_UP_COST ? '' : 'disabled'}>Échelon ${lvl + 1} (${R.LEVEL_UP_COST} XP)</button>` : ''}
             <button class="btn ghost" style="flex:1" data-act="changeCareer" ${avail(c) >= changeCost ? '' : 'disabled'}>Changer de carrière (${changeCost} XP)</button>
@@ -911,7 +942,7 @@ function viewProg(c) {
           <tr class="muted"><th style="text-align:left">Augmentations</th><th>Caract.</th><th>Comp.</th></tr>
           ${[0, 5, 10, 15, 20, 25, 30].map((n) => `<tr style="border-top:1px dashed var(--line)"><td style="text-align:left">${n + 1} à ${n + 5}</td><td>${R.advanceCost('char', n)}</td><td>${R.advanceCost('skill', n)}</td></tr>`).join('')}
         </table>
-        <p class="small muted" style="margin:8px 0 0">Talent : 100 XP × nombre de fois déjà pris + 1. Hors carrière : coût doublé.</p>
+        <p class="small muted" style="margin:8px 0 0">Talent : ${R.houseRules(c) ? '200 XP + 100 XP par niveau déjà pris (règles de la table)' : '100 XP × nombre de fois déjà pris + 1 (règles du livre)'}. Hors carrière : coût doublé, seulement avec l’accord du MJ. À changer dans le Carnet.</p>
       </section>
     </div>
     <section class="card">
@@ -1038,6 +1069,17 @@ function viewCarnet(c) {
         <p class="small muted" style="margin:0">L'onglet apparaît tout seul si ton personnage a un talent de magie ou de foi (Magie des Arcanes, Magie Mineure, Béni, Invoquer…), des sorts, ou la compétence Langue (Magick), Focalisation ou Prière.${R.isCaster(c) ? ' <a href="#" data-act="tab" data-tab="magie">Ouvrir l’onglet Magie</a>' : ''}</p>
       </section>
       <section class="card">
+        <h2>Règles</h2>
+        <div class="field"><label>Coût des talents et des sorts</label>
+          <select data-bind="houseRules" data-rerender>
+            <option value="" ${R.houseRules(c) ? 'selected' : ''}>Règles de la table</option>
+            <option value="book" ${R.houseRules(c) ? '' : 'selected'}>Règles du livre</option>
+          </select></div>
+        <p class="small muted" style="margin:0">${R.houseRules(c)
+          ? '<b>Talents</b> : 200 XP + 100 XP par niveau déjà pris (200, 300, 400…). <b>Sorts des Arcanes</b> : 100 XP chacun, au plus BInt sorts par niveau de Magie des Arcanes (tous vents confondus) ; un sort appris ne s’oublie pas. Un humain n’a que le vent choisi avec le talent ; un Haut Elfe a tous les vents avec un seul talent.'
+          : '<b>Talents</b> : 100 XP × niveau visé (100, 200, 300…). <b>Sorts des Arcanes</b> : 100 XP, plus 100 XP tous les BFM sorts appris ; pas de plafond.'} Hors carrière (seulement avec l’accord du MJ), un talent coûte le double. Dans les deux cas, un sort pas encore appris se lance depuis le grimoire avec un NI doublé.</p>
+      </section>
+      <section class="card">
         <h2>Psychologie</h2>${bind('psychology', c.psychology, 'area')}
       </section>
       <section class="card">
@@ -1111,9 +1153,21 @@ function spellCounters(c) {
   const kinds = ['petty', 'arcane'].filter((k) => c.spells.some((sp) => R.spellKind(sp) === k));
   if (!kinds.length) return '';
   const wpb = Math.max(1, R.charBonus(c, 'FM'));
-  return `<div class="spell-count">${kinds.map((k) => `<div><b>${SPELL_KIND_LABEL[k]}</b> : ${R.learnedCount(c, k)} appris · prochain <b>${R.spellCost(c, k)} XP</b></div>`).join('')}
-    <div class="small muted">Le coût augmente tous les ${wpb} sorts appris (Bonus de FM).</div></div>`;
+  const cap = R.arcaneCap(c);
+  const line = (k) => {
+    if (k === 'arcane' && cap != null) {
+      const n = R.learnedCount(c, k);
+      return `<div><b>${SPELL_KIND_LABEL[k]}</b> : ${n} / ${cap} appris · <b>${R.spellCost(c, k)} XP</b> chacun
+        <div class="small muted">Au plus BInt ${R.charBonus(c, 'Int')} × Magie des Arcanes ${R.arcaneLevel(c)}, tous vents confondus${R.allWinds(c) ? ' (Haut Elfe : tous les vents)' : ''}.${n >= cap ? ' <b>Plafond atteint</b> : monte le talent Magie des Arcanes pour en apprendre de nouveaux.' : ''} Un sort appris ne s’oublie pas.</div></div>`;
+    }
+    return `<div><b>${SPELL_KIND_LABEL[k]}</b> : ${R.learnedCount(c, k)} appris · prochain <b>${R.spellCost(c, k)} XP</b></div>`;
+  };
+  const growing = kinds.filter((k) => !(k === 'arcane' && cap != null));
+  return `<div class="spell-count">${kinds.map(line).join('')}
+    ${growing.length ? `<div class="small muted">Le coût ${cap != null ? 'des sorts mineurs ' : ''}augmente tous les ${wpb} sorts appris (Bonus de FM).</div>` : ''}</div>`;
 }
+// Règles de la table : plus de place pour un nouveau sort des Arcanes
+const arcaneFull = (c, sp) => R.spellKind(sp) === 'arcane' && R.arcaneCap(c) != null && R.learnedCount(c, 'arcane') >= R.arcaneCap(c);
 function spellCard(c, sp, i) {
   const prayer = isPrayer(sp);
   const learned = R.spellLearned(sp);
@@ -1123,6 +1177,7 @@ function spellCard(c, sp, i) {
   const cost = R.spellCost(c, R.spellKind(sp));
   let btn;
   if (learned) btn = `<button class="btn small ${prayer ? 'gold' : ''}" data-act="castSpell" data-i="${i}">${icon(prayer ? 'star' : 'wand')} ${prayer ? 'Prier' : 'Lancer'}</button>`;
+  else if (ui.levelUp && arcaneFull(c, sp)) btn = `<span class="cost-na" title="Plafond atteint : monte Magie des Arcanes">${icon('plus')}${R.learnedCount(c, 'arcane')}/${R.arcaneCap(c)}</span>`;
   else if (ui.levelUp) {
     btn = cost <= avail(c)
       ? `<button class="btn small green" data-act="learnSpell" data-i="${i}">${icon('plus')} Apprendre · ${cost} XP</button>`
@@ -2365,16 +2420,16 @@ const A = {
     const max = R.talentMax(c, store.findTalent(t.name)?.max);
     if (max != null && (+t.times || 0) >= max) { toast(`Maximum atteint pour ${t.name} (${max})`); return; }
     const inC = R.talentInCareer(c, t.name);
-    const cost = R.talentCost(+t.times || 0, inC);
+    const cost = R.talentCost(+t.times || 0, inC, c);
     if (spend(c, cost, `Talent ${t.name} (${(+t.times || 0) + 1}e fois)${inC ? '' : ' hors carrière'}`, { type: 'talent', name: t.name })) {
       t.times = (+t.times || 0) + 1; commit();
     }
   },
   // --- Conseiller XP ---
   advBuy(el) {
-    if (!ui.levelUp) { toast('Passe en mode progression pour dépenser ton XP'); return; }
     const c = C(); const it = advisorItem(c, el.dataset.id);
     if (!it) { render(); return; }
+    if (!ui.levelUp && it.kind !== 'gift') { toast('Passe en mode progression pour dépenser ton XP'); return; }
     const n = buyAdvice(c, it);
     if (n === 'dialog') return;
     if (n) { commit(); toast(`${it.label || it.buyLabel || it.title} : ${n} augmentation${n > 1 ? 's' : ''} achetée${n > 1 ? 's' : ''}`); }
@@ -2385,13 +2440,13 @@ const A = {
     if (!plan?.items.length) return;
     if (plan.total > avail(c)) { toast(`Il te manque ${plan.total - avail(c)} XP`); return; }
     const list = plan.items.map((it) => `<li>${esc(it.label)} · ${it.cost} XP</li>`).join('');
-    const talent = plan.items.find((it) => it.kind === 'talent');
+    const talent = plan.items.find((it) => it.kind === 'talent' || it.kind === 'gift');
     openDialog({
       title: 'Terminer l’échelon',
       body: `<ul style="margin:0 0 8px;padding-left:1.2em">${list}</ul><div class="cost-line">Total : <b>${plan.total} XP</b></div>
         <p class="small muted" style="margin:8px 0 0">Chaque augmentation est notée à part dans l’historique : le bouton ↶ les annule une par une.${talent ? ' Le talent se choisit ensuite dans la liste de ta carrière.' : ''}</p>`,
       actions: [cancel, { label: `Acheter · ${plan.total} XP`, cls: 'gold', primary: true, onClick: () => {
-        for (const it of plan.items) if (it.kind !== 'talent') buyAdvice(c, it);
+        for (const it of plan.items) if (it.kind !== 'talent' && it.kind !== 'gift') buyAdvice(c, it);
         commit();
         if (talent) setTimeout(() => buyAdvice(C(), talent), 0); else toast('Échelon terminé !');
       } }],
@@ -2501,6 +2556,14 @@ const A = {
   // --- Talents ---
   addTalent() { if (ui.mode === 'normal') { toast('Passe en mode progression ou libre pour ajouter un talent'); return; } A.editTalent({ dataset: { i: '-1' } }); },
   careerTalentInfo(el) { showCareerTalentInfo(C(), el.dataset.entry, +el.dataset.l || 0); },
+  takeFreeTalent(el) {
+    if (!C().freeTalent) return;
+    A.editTalent({ dataset: { i: '-1', entry: el.dataset.entry || '', free: '1' } });
+  },
+  dropFreeTalent() {
+    const c = C();
+    confirmDialog('Talent offert déjà réglé ?', 'Le rappel disparaît sans ajouter de talent (par exemple si tu l’as déjà noté à la main).', 'Oui, retirer le rappel', () => { c.freeTalent = null; commit(); });
+  },
   buyCareerTalent(el) {
     if (!ui.levelUp) { toast('Passe en mode progression pour dépenser ton XP'); return; }
     A.editTalent({ dataset: { i: '-1', entry: el.dataset.entry, buy: '1' } });
@@ -2508,11 +2571,13 @@ const A = {
   editTalent(el) {
     const c = C(); const i = +el.dataset.i; const t = c.talents[i];
     if (t && !isFree()) { showTalentCard(c, t); return; }
-    const buying = !t && (ui.levelUp || el.dataset.buy === '1');
-    const picker = t ? '' : careerTalentPicker(c, buying);
+    // Talent offert au passage d'échelon : gratuit, parmi les talents de la carrière jusqu'à l'échelon actuel
+    const gift = !t && el.dataset.free === '1' && c.freeTalent ? c.freeTalent : null;
+    const buying = !t && (gift || ui.levelUp || el.dataset.buy === '1');
+    const picker = t ? '' : careerTalentPicker(c, buying, !!gift);
     openDialog({
-      title: t ? t.name : (buying ? 'Acheter un talent' : 'Nouveau talent'),
-      body: `${picker}${F.text('name', picker ? 'Talent (choisis-le ci-dessus, ou tape un autre nom : hors carrière, coût doublé)' : 'Nom', t?.name || '', '', `${picker ? '' : 'autofocus '}list="talentNames" autocomplete="off" placeholder="Nom du talent"`)}
+      title: t ? t.name : gift ? `🎁 Talent offert (échelon ${gift})` : (buying ? 'Acheter un talent' : 'Nouveau talent'),
+      body: `${gift ? '<p class="small muted" style="margin:0 0 8px">Choisis un talent de l’échelon atteint ou d’un échelon plus bas de ta carrière. Les autres restent à acheter avec ton XP.</p>' : ''}${picker}${F.text('name', gift ? 'Talent' : picker ? 'Talent (choisis-le ci-dessus, ou tape un autre nom : hors carrière, coût doublé, avec l’accord du MJ)' : 'Nom', t?.name || '', '', `${picker ? '' : 'autofocus '}list="talentNames" autocomplete="off" placeholder="Nom du talent"`)}
         <datalist id="talentNames">${[...new Set([
           ...c.career.levels.slice(0, R.careerLevel(c)).flatMap((l) => l.talents),
           ...store.talents().map((x) => x.name),
@@ -2535,11 +2600,16 @@ const A = {
           if (!buying) return;
           if (!name) { const box = f.querySelector('#cost'); box.className = 'cost-line'; box.innerHTML = `Choisis un talent — disponible : ${avail(c)} XP`; return; }
           const inC = R.talentInCareer(c, name);
-          const cost = R.talentCost(have ? +have.times : 0, inC);
+          const cost = R.talentCost(have ? +have.times : 0, inC, c);
           const atMax = max != null && have && +have.times >= max;
           const box = f.querySelector('#cost');
+          if (gift) {
+            box.className = `cost-line ${inC && !atMax ? '' : 'bad'}`;
+            box.innerHTML = atMax ? `Maximum atteint (${max})` : inC ? `<b>Offert</b> (au lieu de ${cost} XP) ◆ talent de carrière` : 'Pas dans ta carrière jusqu’à cet échelon : il ne peut pas être offert.';
+            return;
+          }
           box.className = `cost-line ${cost <= avail(c) && !atMax ? '' : 'bad'}`;
-          box.innerHTML = atMax ? `Maximum atteint (${max})` : `Coût : <b>${cost} XP</b> ${inC ? '◆ talent de carrière' : '(hors carrière : coût doublé)'} — disponible : ${avail(c)} XP`;
+          box.innerHTML = atMax ? `Maximum atteint (${max})` : `Coût : <b>${cost} XP</b> ${inC ? '◆ talent de carrière' : '(hors carrière : coût doublé, seulement avec l’accord du MJ)'} — disponible : ${avail(c)} XP`;
         };
         f.name.oninput = () => { f.querySelectorAll('.ct-row.sel').forEach((r) => r.classList.remove('sel')); f.querySelector('#ctChoice')?.setAttribute('hidden', ''); upd(); };
         // Liste de la carrière : un toucher remplit le nom ; un talent « au choix » demande sa précision
@@ -2567,7 +2637,7 @@ const A = {
       actions: [
         ...(t ? [{ label: icon('trash'), cls: 'ghost', onClick: () => { c.talents.splice(i, 1); commit(); } }, 'spacer'] : []),
         cancel,
-        { label: buying ? 'Acheter' : 'Enregistrer', cls: buying ? 'gold' : '', primary: true, onClick: (f) => {
+        { label: gift ? 'Prendre' : buying ? 'Acheter' : 'Enregistrer', cls: buying ? 'gold' : '', primary: true, onClick: (f) => {
           let name = f.name.value.trim();
           if (!name) { toast('Choisis ou nomme un talent'); return false; }
           if (R.talentNeedsChoice(name)) { toast('Indique la précision du talent (ex. Forêts)'); f.ctSpec?.focus(); return false; }
@@ -2579,8 +2649,14 @@ const A = {
             const max = R.talentMax(c, store.findTalent(name)?.max);
             if (max != null && existing && +existing.times >= max) { toast(`Maximum atteint (${max})`); return false; }
             const inC = R.talentInCareer(c, name);
-            const cost = R.talentCost(existing ? +existing.times : 0, inC);
-            if (!spend(c, cost, `Talent ${name}${inC ? '' : ' hors carrière'}`, { type: 'talent', name })) return false;
+            if (gift) {
+              if (!inC) { toast('Le talent offert doit venir de ta carrière (cet échelon ou un plus bas)'); return false; }
+              spend(c, 0, `Talent ${name} (offert, échelon ${gift})`, { type: 'talent', name, free: gift });
+              c.freeTalent = null;
+            } else {
+              const cost = R.talentCost(existing ? +existing.times : 0, inC, c);
+              if (!spend(c, cost, `Talent ${name}${inC ? '' : ' hors carrière'}`, { type: 'talent', name })) return false;
+            }
             if (existing) existing.times++;
             else c.talents.push({ name, times: 1, desc: f.desc.value.trim() });
           } else {
@@ -2712,6 +2788,7 @@ const A = {
     if (!ui.levelUp) { toast('Passe en mode progression pour dépenser ton XP'); return; }
     const c = C(); const sp = c.spells[+el.dataset.i];
     if (!sp || R.spellLearned(sp)) return;
+    if (arcaneFull(c, sp)) { toast(`Plafond atteint (${R.learnedCount(c, 'arcane')}/${R.arcaneCap(c)}) : monte Magie des Arcanes`); return; }
     const kind = R.spellKind(sp);
     const cost = R.spellCost(c, kind);
     const warn = R.spellWarning(c, sp);
@@ -3063,7 +3140,15 @@ const A = {
         f.name.oninput = upd;
       },
       actions: [
-        ...(i >= 0 ? [{ label: icon('trash'), cls: 'ghost', onClick: () => { c.spells.splice(i, 1); commit(); } }, 'spacer'] : []),
+        ...(i >= 0 ? [{ label: icon('trash'), cls: 'ghost', onClick: () => {
+          const del = () => { c.spells.splice(i, 1); commit(); };
+          // Règles de la table : un sort appris ne s'oublie pas, on ne l'enlève que pour corriger une erreur
+          if (R.houseMagic(c) && R.spellKind(s) === 'arcane' && R.spellLearned(s)) {
+            confirmDialog('Supprimer ce sort appris ?', `Un sort appris ne s’oublie pas : supprime « ${esc(s.name)} » seulement pour corriger une erreur. L’XP n’est pas rendue (annule-la dans l’historique de l’XP si besoin).`, 'Supprimer', del);
+            return false;
+          }
+          del();
+        } }, 'spacer'] : []),
         cancel,
         { label: 'Enregistrer', primary: true, onClick: (f) => {
           const lib = store.findSpell(f.name.value);
@@ -3096,15 +3181,17 @@ const A = {
       c.spells.push({ name: s.name, lore: s.lore, cn: s.cn, range: s.range, target: s.target, duration: s.duration, effect: s.desc, learned });
       return c.spells.length - 1;
     };
-    const status = !mine ? (kind === 'prayer' ? '' : `Coût pour l’apprendre : <b>${cost} XP</b>.`)
-      : R.spellLearned(mine) ? `${esc(c.name)} connaît déjà ce sort.` : `Dans le grimoire de ${esc(c.name)}, pas encore appris (${cost} XP).`;
+    const full = !(mine && R.spellLearned(mine)) && arcaneFull(c, s)
+      ? ` Plafond atteint (${R.learnedCount(c, 'arcane')}/${R.arcaneCap(c)}) : monte Magie des Arcanes pour l’apprendre, ou lance-le depuis le grimoire (NI doublé).` : '';
+    const status = (!mine ? (kind === 'prayer' ? '' : `Coût pour l’apprendre : <b>${cost} XP</b>.`)
+      : R.spellLearned(mine) ? `${esc(c.name)} connaît déjà ce sort.` : `Dans le grimoire de ${esc(c.name)}, pas encore appris (${cost} XP).`) + full;
     const actions = [];
     if (kind === 'prayer') {
       if (!mine) actions.push({ label: 'Ajouter à mon personnage', primary: true, onClick: () => { add(true); commit(); toast(`${s.name} ajouté`); } });
     } else {
       if (!mine) actions.push({ label: 'Noter dans le grimoire', primary: !ui.levelUp && !isFree(), onClick: () => { add(false); commit(); toast(`${s.name} noté dans le grimoire`); } });
       if (!mine && isFree()) actions.push({ label: 'Déjà appris', primary: true, onClick: () => { add(true); commit(); toast(`${s.name} ajouté aux sorts appris`); } });
-      if (!(mine && R.spellLearned(mine)) && ui.levelUp && cost <= avail(c)) {
+      if (!(mine && R.spellLearned(mine)) && ui.levelUp && cost <= avail(c) && !arcaneFull(c, s)) {
         actions.push({ label: `Apprendre · ${cost} XP`, primary: true, onClick: () => {
           const i = mine ? mineIdx : add(false);
           return A.learnSpell({ dataset: { i } }) === 'dialog' ? false : undefined;
@@ -3227,7 +3314,13 @@ const A = {
     const c = C(); const lvl = R.careerLevel(c);
     const next = c.career.levels[lvl]?.title || `échelon ${lvl + 1}`;
     confirmDialog('Échelon suivant', `Devenir <b>${esc(next)}</b> pour ${R.LEVEL_UP_COST} XP ?`, 'Confirmer', () => {
-      if (spend(c, R.LEVEL_UP_COST, `Échelon ${lvl + 1} : ${next}`, { type: 'level', prev: lvl })) { c.career.level = lvl + 1; const added = R.addCareerSkills(c); commit(); toast(`Tu es maintenant ${next} !${added.length ? ` Nouvelles compétences : ${added.join(', ')}` : ''}`); }
+      if (spend(c, R.LEVEL_UP_COST, `Échelon ${lvl + 1} : ${next}`, { type: 'level', prev: lvl, prevFree: c.freeTalent ?? null })) {
+        c.career.level = lvl + 1;
+        // Règles de la table : un talent offert en arrivant à l'échelon (de celui-ci ou d'un échelon plus bas)
+        if (R.houseRules(c)) c.freeTalent = lvl + 1;
+        const added = R.addCareerSkills(c); commit();
+        toast(`Tu es maintenant ${next} !${added.length ? ` Nouvelles compétences : ${added.join(', ')}.` : ''}${R.houseRules(c) ? ' Un talent offert t’attend dans Progrès.' : ''}`);
+      }
     });
   },
   changeCareer() {
@@ -3241,7 +3334,8 @@ const A = {
         if (!name) { toast('Indique la nouvelle carrière'); return false; }
         const prev = JSON.parse(JSON.stringify(c.career));
         const prevClass = c.className;
-        if (!spend(c, cost, `Nouvelle carrière : ${name}`, { type: 'career', prevCareer: prev, prevClass })) return false;
+        if (!spend(c, cost, `Nouvelle carrière : ${name}`, { type: 'career', prevCareer: prev, prevClass, prevFree: c.freeTalent ?? null })) return false;
+        if (R.houseRules(c)) c.freeTalent = 1; // arrivée à l'échelon 1 de la nouvelle carrière : un talent offert
         c.careerHistory.push({ name: prev.name, level: R.careerLevel(c), title: prev.levels[R.careerLevel(c) - 1]?.title, className: prevClass });
         c.career = { name, level: 1, path: '', levels: [1, 2, 3, 4].map(() => ({ title: '', status: '', chars: [], skills: [], talents: [] })) };
         c.className = f.className.value.trim() || R.classOfCareer(name);
@@ -3795,7 +3889,7 @@ function openRoll({ title, label, base, combat = false, weapon = null, parryWeap
           const d = R.weaponDamage(c, weapon);
           const bonus = db.bonus; const how = db.how;
           extra += `<div class="roll-line">Touché : <b>${hit.name}</b> <span class="muted">(${String(hit.n).padStart(2, '0')})</span></div>
-            <div class="roll-line">Dégâts : <b>${d != null ? `${d + bonus}` : `${esc(weapon.damage)} + ${bonus}`}</b> <span class="muted">(${d != null ? `${d} + ${how}` : `arme + ${how}`}) — avant BE et PA de la cible</span></div>
+            <div class="roll-line">Dégâts : <b>${d != null ? `${d + bonus}` : `${esc(weapon.damage)} + ${bonus}`}</b> <span class="muted">(${d != null ? `${d}${R.talentDamageBonus(c, weapon).names.length ? ` dont ${esc(R.talentDamageBonus(c, weapon).names.join(", "))}` : ""} + ${how}` : `arme + ${how}`}) — avant BE et PA de la cible</span></div>
             ${r.critical ? '<div class="roll-line"><b>Coup critique</b> : jet sur la table des blessures critiques.</div>' : ''}`;
         } else if (weapon && r.fumble) {
           extra += '<div class="roll-line">Fais un jet sur la table des <b>maladresses</b>.</div>';

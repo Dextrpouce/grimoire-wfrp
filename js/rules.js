@@ -111,8 +111,12 @@ export function advanceCost(type, current, inCareer = true) {
   return inCareer ? base : base * 2;
 }
 
-export function talentCost(timesTaken, inCareer = true) {
-  const base = 100 * (timesTaken + 1);
+// Règles de la table (par défaut) ou du livre (« book ») : coût des talents et magie
+export const houseRules = (c) => c?.houseRules !== 'book';
+// Coût du prochain niveau d'un talent. Livre : 100 XP × niveau visé (100, 200, 300…).
+// Table : 200 XP + 100 XP par niveau déjà pris (200, 300, 400…). Hors carrière : doublé.
+export function talentCost(timesTaken, inCareer = true, c = null) {
+  const base = houseRules(c) ? 200 + 100 * timesTaken : 100 * (timesTaken + 1);
   return inCareer ? base : base * 2;
 }
 
@@ -241,11 +245,29 @@ export function armourPoints(c) {
   return ap;
 }
 
+// Talents qui ajoutent leur niveau aux dégâts : Tir précis (armes à distance), Coups puissants (corps à corps)
+export const DAMAGE_TALENTS = { ranged: ['Tir précis', 'Accurate Shot'], melee: ['Coups puissants', 'Coup puissant', 'Strike Mighty Blow'] };
+export function talentDamageBonus(c, w) {
+  const list = DAMAGE_TALENTS[weaponSkill(c, w).ranged ? 'ranged' : 'melee'];
+  const names = [];
+  let value = 0;
+  for (const n of list) {
+    const t = c.talents?.find((x) => norm(x.name) === norm(n));
+    if (t && +t.times > 0) { value += +t.times; names.push(`+${+t.times} ${t.name}`); }
+  }
+  return { value, names };
+}
+
+// Dégâts d'une arme : « BF+4 » (corps à corps, lancer) ou « +4 » (arc, arbalète…), plus les talents de dégâts.
+// null si la formule n'est pas reconnue (affichée telle quelle).
 export function weaponDamage(c, w) {
   const d = (w.damage || '').replace(/\s/g, '');
   const m = d.match(/^\+?BF([+-]\d+)?$/i);
-  if (m) return charBonus(c, 'F') + (m[1] ? +m[1] : 0);
-  return null;
+  let base = null;
+  if (m) base = charBonus(c, 'F') + (m[1] ? +m[1] : 0);
+  else if (/^\+?\d+$/.test(d)) base = +d.replace('+', '');
+  if (base == null) return null;
+  return base + talentDamageBonus(c, w).value;
 }
 
 // Lanceur de sorts : réglage du Carnet (« on » / « off »), sinon détection automatique
@@ -273,9 +295,19 @@ export const learnedCount = (c, kind) => (c.spells || []).filter((sp) => spellKi
 // Coût d'apprentissage (v4) : 50 XP (mineur) ou 100 XP (Arcanes / domaine),
 // augmenté de ce montant chaque fois que le personnage connaît un nouveau « paquet » de sorts égal à son Bonus de FM
 export const SPELL_BASE_COST = { petty: 50, arcane: 100 };
+// Règles de la table (par défaut) : un sort des Arcanes coûte 100 XP fixe, au plus BInt sorts par niveau de
+// Magie des Arcanes (tous vents confondus), et un Haut Elfe a tous les vents avec un seul talent. « book » = règles du livre.
+export const houseMagic = houseRules;
+// Niveau du talent Magie des Arcanes (tous vents additionnés)
+export const arcaneLevel = (c) => (c.talents || []).filter((t) => /^(magie des arcanes|arcane magic)\b/.test(norm(t.name)))
+  .reduce((n, t) => n + (+t.times || 0), 0);
+// Plafond de sorts des Arcanes appris : BInt × niveau du talent ; null avec les règles du livre
+export const arcaneCap = (c) => (houseMagic(c) ? charBonus(c, 'Int') * arcaneLevel(c) : null);
+export const allWinds = (c) => houseMagic(c) && c.species === 'Haut Elfe';
 export function spellCost(c, kind) {
   const base = SPELL_BASE_COST[kind];
   if (!base) return 0;
+  if (kind === 'arcane' && houseMagic(c)) return base;
   const wpb = Math.max(1, charBonus(c, 'FM'));
   return base * (1 + Math.floor(learnedCount(c, kind) / wpb));
 }
@@ -292,7 +324,7 @@ export function spellWarning(c, sp) {
   if (kind === 'petty') return hasTalent(c, /^(magie mineure|petty magic)\b/) || hasTalent(c, /^(magie des arcanes|arcane magic)\b/) ? null : 'Il faut le talent Magie mineure.';
   if (!hasTalent(c, /^(magie des arcanes|arcane magic)\b/)) return 'Il faut le talent Magie des Arcanes.';
   const lore = norm(sp.lore);
-  if (!lore || /arcane/.test(lore)) return null; // sorts des Arcanes généraux : ouverts à tous les sorciers
+  if (!lore || /arcane/.test(lore) || allWinds(c)) return null; // sorts des Arcanes généraux : ouverts à tous les sorciers ; Haut Elfe : tous les vents
   const lores = arcaneLores(c);
   if (!lores.length || lores.some((l) => lore.includes(l) || l.includes(lore))) return null;
   return `Hors de ton domaine (${lores.join(', ')}).`;
@@ -627,7 +659,7 @@ function careerTalentInfo(c, entry, findTalent) {
   const choice = talentNeedsChoice(entry);
   const max = talentMax(c, findTalent?.(entry)?.max);
   const times = choice ? 0 : owned.reduce((n, t) => n + (+t.times || 0), 0);
-  return { entry, owned, choice, max, times, atMax: !choice && max != null && times >= max, cost: talentCost(times, true) };
+  return { entry, owned, choice, max, times, atMax: !choice && max != null && times >= max, cost: talentCost(times, true, c) };
 }
 
 // Achats les moins chers pour terminer l'échelon actuel
@@ -654,7 +686,9 @@ export function finishLevelPlan(c, findTalent) {
   if (p.talentsOk.length < p.talentsNeeded) {
     const L = c.career.levels[careerLevel(c) - 1] || {};
     const best = (L.talents || []).map((e) => careerTalentInfo(c, e, findTalent)).filter((t) => !t.atMax).sort((a, b) => a.cost - b.cost)[0];
-    if (best) items.push({ id: `talent:${best.entry}`, kind: 'talent', entry: best.entry, label: best.entry, cost: best.cost, detail: 'un talent de l’échelon, au choix' });
+    // Talent offert en attente : il sert à prendre le talent de l'échelon, gratuitement
+    if (best && c.freeTalent) items.push({ id: `gift:${best.entry}`, kind: 'gift', entry: best.entry, label: best.entry, cost: 0, detail: 'un talent de l’échelon, au choix · 🎁 avec ton talent offert' });
+    else if (best) items.push({ id: `talent:${best.entry}`, kind: 'talent', entry: best.entry, label: best.entry, cost: best.cost, detail: 'un talent de l’échelon, au choix' });
   }
   const total = items.reduce((n, it) => n + it.cost, 0);
   return { progress: p, items, total, missingSkills, skillsCandidates: candidates.length, skillsShort, complete: p.complete };
@@ -694,6 +728,27 @@ export function bestValueAdvice(c, findTalent, limit = 5) {
       const five = stepsCost('char', adv, adv + 5, charInCareer(c, k)).total;
       if (five > t.cost) out.push({ id: `talent:${entry}`, kind: 'talent', entry, tag: 'Talent', title: entry, cost: t.cost, score: 2.5,
         why: `<b>+5 en ${charName(k)}</b> pour ${t.cost} XP. Cinq augmentations te coûteraient ${five} XP.` });
+    }
+  }
+
+  // 1 bis. Magie (règles de la table) : apprendre un sort du grimoire tant qu'il reste de la place,
+  // sinon monter Magie des Arcanes (si elle est dans la carrière) pour en apprendre BInt de plus
+  const cap = arcaneCap(c);
+  const grim = (c.spells || []).map((sp, i) => ({ sp, i }))
+    .filter(({ sp }) => spellKind(sp) === 'arcane' && !spellLearned(sp) && !spellWarning(c, sp))
+    .sort((a, b) => spellCN(b.sp) - spellCN(a.sp));
+  if (cap != null && grim.length) {
+    const n = learnedCount(c, 'arcane');
+    if (n < cap) {
+      const { sp, i } = grim[0];
+      const cn = spellCN(sp);
+      out.push({ id: `spell:${i}`, kind: 'spell', spellIndex: i, tag: 'Sort', title: sp.name, cost: spellCost(c, 'arcane'), score: 2.6,
+        why: `Encore <b>${cap - n} sort${cap - n > 1 ? 's' : ''}</b> à apprendre (${n} / ${cap}).${cn ? ` Lu dans le grimoire, il demande NI ${cn * 2} ; appris, <b>NI ${cn}</b>.` : ''}${grim.length > 1 ? ` ${grim.length} sorts attendent dans ton grimoire.` : ''}` });
+    } else {
+      const entry = careerTalents.find((e) => /^(magie des arcanes|arcane magic)\b/.test(norm(e)));
+      const t = entry && careerTalentInfo(c, entry, findTalent);
+      if (t && !t.atMax) out.push({ id: `talent:${entry}`, kind: 'talent', entry, tag: 'Talent', title: entry, cost: t.cost, score: 2.6,
+        why: `Plafond de sorts atteint (${n} / ${cap}) : un niveau de plus permet d’en apprendre <b>${charBonus(c, 'Int')} de plus</b>. ${grim.length} sort${grim.length > 1 ? 's attendent' : ' attend'} dans ton grimoire.` });
     }
   }
 
@@ -737,6 +792,24 @@ export function bestValueAdvice(c, findTalent, limit = 5) {
     if (adv % 5 !== 4) continue;
     out.push({ id: `char:${k}:${adv + 1}`, kind: 'char', key: k, to: adv + 1, tag: 'Palier', title: charName(k), cost: advanceCost('char', adv), score: 1.2,
       why: `Dernière augmentation à ${advanceCost('char', adv)} XP : à partir de la ${adv + 2}e, ce sera <b>${advanceCost('char', adv + 1)} XP</b>.` });
+  }
+
+  // Talent offert en attente : en tête. Le talent de l'échelon s'il manque (il sert à le terminer),
+  // sinon le meilleur talent suggéré ci-dessus, sinon le talent de carrière qui coûterait le plus cher
+  if (c.freeTalent) {
+    const lvl = careerLevel(c);
+    const cur = (c.career?.levels?.[lvl - 1]?.talents || []).map((e) => careerTalentInfo(c, e, findTalent)).filter((t) => !t.atMax);
+    const needCur = cur.length && !cur.some((t) => t.owned.length);
+    const suggested = out.filter((x) => x.kind === 'talent').sort((a, b) => b.score - a.score)[0];
+    const priciest = careerTalents.map((e) => careerTalentInfo(c, e, findTalent)).filter((t) => !t.atMax && !t.choice).sort((a, b) => b.cost - a.cost)[0];
+    const pick = needCur ? cur.sort((a, b) => b.cost - a.cost)[0] : suggested ? careerTalentInfo(c, suggested.entry, findTalent) : priciest;
+    if (pick) {
+      const dup = out.findIndex((x) => x.id === `talent:${pick.entry}`);
+      if (dup >= 0) out.splice(dup, 1);
+      out.push({ id: `gift:${pick.entry}`, kind: 'gift', entry: pick.entry, tag: 'Offert', title: pick.entry, cost: 0, score: 10,
+        why: `<b>Ton talent offert</b> (arrivée à l’échelon ${c.freeTalent}) : ${needCur ? 'prends le talent de l’échelon, il te le faut pour le terminer'
+          : suggested ? suggested.why : `c’est le talent de ta carrière qui te coûterait le plus (${pick.cost} XP)`}. Tu peux aussi en choisir un autre de cet échelon ou d’un échelon plus bas.` });
+    }
   }
 
   // Une seule suggestion par achat, les meilleures d'abord
