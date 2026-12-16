@@ -400,9 +400,10 @@ function viewFiche(c) {
     const inC = R.charInCareer(c, key);
     const v = R.charValue(c, key);
     const tb = R.talentCharBonus(c, key);
-    return `<div class="char ${inC ? 'career' : ''}" data-act="editChar" data-k="${key}" title="${name}${tb.value ? ` — +${tb.value} ${tb.names.join(', ')}` : ''}">
+    const ib = R.itemCharBonus(c, key);
+    return `<div class="char ${inC ? 'career' : ''}" data-act="editChar" data-k="${key}" title="${name}${tb.value ? ` — +${tb.value} ${tb.names.join(', ')}` : ''}${ib.value ? ` — ${esc(ib.names.join(', '))}` : ''}">
       <span class="ck">${key}</span><span class="cv">${v}</span>
-      <span class="cb">${ch.initial}${ch.advances ? ` + ${ch.advances}` : ''}${ch.modifier ? ` ${ch.modifier > 0 ? '+' : ''}${ch.modifier}` : ''}${tb.value ? ` <b class="tal">+${tb.value}★</b>` : ''}</span>
+      <span class="cb">${ch.initial}${ch.advances ? ` + ${ch.advances}` : ''}${ch.modifier ? ` ${ch.modifier > 0 ? '+' : ''}${ch.modifier}` : ''}${tb.value ? ` <b class="tal">+${tb.value}★</b>` : ''}${ib.value ? ` <b class="tal">${ib.value > 0 ? '+' : ''}${ib.value}🪄</b>` : ''}</span>
       ${ui.levelUp ? plusBtn(c, R.advanceCost('char', +ch.advances || 0, inC), 'buyChar', `data-k="${key}"`, inC) : ''}
     </div>`;
   }).join('');
@@ -416,7 +417,7 @@ function viewFiche(c) {
     const adv = +s.advances || 0;
     const h = hints.get(s.id) || [];
     return `<div class="skill ${adv ? '' : 'zero'}" data-act="editSkill" data-id="${s.id}" role="button">
-      <span class="sn"><b>${esc(R.skillLabel(s))}</b>${inC ? '<span class="career-mark">◆</span>' : ''}${h.length ? `<span class="talent-mark" title="${esc(h.map((x) => x.name).join(', '))}">★</span>` : ''}</span>
+      <span class="sn"><b>${esc(R.skillLabel(s))}</b>${inC ? '<span class="career-mark">◆</span>' : ''}${h.length ? `<span class="talent-mark" title="${esc(h.map((x) => x.name).join(', '))}">★</span>` : ''}${(() => { const ib = R.itemSkillBonus(c, s); return ib.value ? `<span class="talent-mark" title="${esc(ib.names.join(', '))}">🪄</span>` : ''; })()}</span>
       <span class="sc">${s.char}</span><span class="sa">${adv || '–'}</span><span class="st">${R.skillValue(c, s)}</span>
       ${ui.levelUp ? `<span>${plusBtn(c, R.advanceCost('skill', adv, inC), 'buySkill', `data-id="${s.id}"`, inC)}</span>` : ''}
     </div>`;
@@ -729,7 +730,7 @@ function viewSac(c) {
   const armour = c.armour.map((a, i) => `<div class="list-item"><button class="equip-toggle ${a.equipped ? 'on' : ''}" data-act="toggleEquip" data-i="${i}" aria-label="Portée"></button>
     <span class="li-main" data-act="editArmour" data-i="${i}" role="button"><div class="li-title">${esc(a.name)} <span class="badge soft">${a.ap || 0} PA</span></div>
     <div class="li-sub">${(a.locations || []).map((k) => R.LOCATIONS.find((l) => l.key === k)?.name).filter(Boolean).join(', ') || 'Aucune localisation'}${a.enc ? ` · Enc ${a.enc}` : ''}</div>${qualityTags(a, R.ARMOUR_QUALITIES)}</span></div>`).join('') || '<div class="empty">Aucune armure.</div>';
-  const items = c.items.map((it, i) => `<div class="list-item"><span class="li-main" data-act="editItem" data-i="${i}" role="button"><div class="li-title">${esc(it.name)}</div><div class="li-sub">${it.enc ? `Enc ${it.enc}` : ''}${it.notes ? ` ${esc(it.notes)}` : ''}</div></span>
+  const items = c.items.map((it, i) => `<div class="list-item">${it.magic ? `<button class="equip-toggle ${it.magicOff ? '' : 'on'}" data-act="toggleItemMagic" data-i="${i}" aria-label="Actif (porté, en main)" title="${it.magicOff ? 'Rangé : effets non comptés' : 'Actif : effets comptés partout'}"></button>` : ''}<span class="li-main" data-act="editItem" data-i="${i}" role="button"><div class="li-title">${esc(it.name)}${it.magic ? ` <span class="badge soft" title="Objet magique">🪄${(it.effects || []).length ? ` ${esc(it.effects.map(R.effectLabel).join(', '))}` : ''}</span>` : ''}</div><div class="li-sub">${it.enc ? `Enc ${it.enc}` : ''}${it.notes ? ` ${esc(it.notes)}` : ''}</div></span>
     ${R.findDice(`${it.name} ${it.notes || ''}`) ? `<button class="icon-btn item-die" data-act="rollItem" data-i="${i}" aria-label="Lancer ${R.findDice(`${it.name} ${it.notes || ''}`)}">${icon('die')}</button>` : ''}
     <span class="qty"><button data-act="qty" data-i="${i}" data-d="-1">−</button><span>${it.qty ?? 1}</span><button data-act="qty" data-i="${i}" data-d="1">+</button></span></div>`).join('') || '<div class="empty">Le sac est vide.</div>';
 
@@ -2498,6 +2499,7 @@ const A = {
           const twice = (+ch.modifier || 0) >= tb.value;
           return `<div class="cost-line ${twice ? 'bad' : ''}">★ <b>+${tb.value}</b> de talent (${esc(tb.names.join(', '))}), ajouté automatiquement.${twice ? '<br>Si ton modificateur correspond à ce même talent, remets-le à 0 : sinon le bonus est compté deux fois.' : ''}</div>`;
         })()}
+        ${(() => { const ib = R.itemCharBonus(c, k); return ib.value ? `<div class="cost-line">🪄 Objet magique : <b>${esc(ib.names.join(', '))}</b>, ajouté automatiquement tant qu'il est actif (Sac).</div>` : ''; })()}
         <p class="small muted">Modification libre, sans dépense d'XP (création, correction). Pour dépenser de l'XP, utilise le mode progression.</p>`,
       actions: [cancel, { label: 'Enregistrer', primary: true, onClick: (f) => {
         ch.initial = num(f.initial.value); ch.advances = Math.max(0, num(f.advances.value)); ch.modifier = num(f.modifier.value); commit();
@@ -2514,7 +2516,7 @@ const A = {
         ${F.text('spec', 'Spécialisation', s.spec, '', 'placeholder="ex. Escrime"')}
         ${F.select('char', 'Caractéristique', s.char, charOpts)}
         ${F.num('advances', 'Augmentations', s.advances, 'full')}
-      </div><p class="small muted">Valeur : ${R.skillValue(c, s)} = ${s.char} ${R.charValue(c, s.char)} + ${s.advances || 0}. ${R.skillInCareer(c, s) ? '◆ Compétence de carrière.' : ''}</p>
+      </div><p class="small muted">Valeur : ${R.skillValue(c, s)} = ${s.char} ${R.charValue(c, s.char)} + ${s.advances || 0}${(() => { const ib = R.itemSkillBonus(c, s); return ib.value ? ` ${esc(ib.names.join(' '))} 🪄` : ''; })()}. ${R.skillInCareer(c, s) ? '◆ Compétence de carrière.' : ''}</p>
       ${(skillTalentHints(c).get(s.id) || []).map((h) => `<div class="cost-line">★ <b>${esc(h.name)}</b>${h.times > 1 ? ` (niveau ${h.times})` : ''} — ${esc(h.desc || 'bonus lors des tests')}</div>`).join('')}`,
       actions: [
         ...(s.basic ? [] : [{ label: icon('trash'), cls: 'ghost', onClick: () => { c.skills = c.skills.filter((x) => x !== s); commit(); } }, 'spacer']),
@@ -3086,8 +3088,60 @@ const A = {
     });
   },
   toggleEquip(el) { const a = C().armour[+el.dataset.i]; a.equipped = !a.equipped; commit(); },
+  // Objet du Sac, éventuellement magique avec des effets (+10 Dex, +20 Corps à corps…) comptés partout tant qu'il est actif
   editItem(el) {
-    editListItem('items', +el.dataset.i, 'Objet', [['name', 'Nom', 'text', 'full'], ['qty', 'Quantité', 'num'], ['enc', 'Enc (unité)', 'num'], ['notes', 'Notes', 'text', 'full']], { name: '', qty: 1, enc: 0, notes: '' });
+    const c = C(); const i = +el.dataset.i;
+    const it = c.items[i] || { name: '', qty: 1, enc: 0, notes: '' };
+    const skillNames = [...new Set([...c.skills.map((s) => R.skillLabel(s)), ...R.BASIC_SKILLS.map((x) => x[0]), ...R.OTHER_SKILLS.map((x) => x[0])])]
+      .sort((a, b) => a.localeCompare(b, 'fr'));
+    const targetOpts = (val) => {
+      const skills = val && !R.CHARS.some((x) => x.key === val) && !skillNames.includes(val) ? [val, ...skillNames] : skillNames;
+      return `<optgroup label="Caractéristiques">${R.CHARS.map((x) => `<option value="${x.key}" ${x.key === val ? 'selected' : ''}>${x.key} — ${esc(x.name)}</option>`).join('')}</optgroup>
+        <optgroup label="Compétences">${skills.map((n) => `<option value="${esc(n)}" ${n === val ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`;
+    };
+    const effRow = (e = { target: 'Dex', value: 10 }) => `<div class="row eff-row" style="gap:6px;margin:0 0 6px;flex-wrap:nowrap">
+      <input type="number" inputmode="numeric" name="effv" value="${esc(e.value)}" style="width:72px" aria-label="Bonus">
+      <select name="efft" style="flex:1;min-width:0" aria-label="Caractéristique ou compétence">${targetOpts(e.target)}</select>
+      <button type="button" class="icon-btn" data-eff-del aria-label="Retirer l'effet">${icon('trash')}</button></div>`;
+    const effects = it.effects?.length ? it.effects : [];
+    openDialog({
+      title: i >= 0 ? it.name || 'Objet' : 'Objet',
+      body: `<div class="fields">${F.text('name', 'Nom', it.name, 'full', 'autofocus')}${F.num('qty', 'Quantité', it.qty ?? 1)}${F.num('enc', 'Enc (unité)', it.enc)}${F.text('notes', 'Notes', it.notes, 'full')}</div>
+        <label class="row" style="margin:12px 0 6px"><input type="checkbox" name="magic" ${it.magic ? 'checked' : ''} style="width:auto"> 🪄 <b>Objet magique</b></label>
+        <div class="magic-box" ${it.magic ? '' : 'hidden'}>
+          <div class="flabel">Effets</div>
+          <div class="eff-list">${effects.map(effRow).join('')}</div>
+          <button type="button" class="btn ghost small" data-eff-add>${icon('plus')} Effet</button>
+          <label class="row" style="margin:10px 0 0"><input type="checkbox" name="active" ${it.magicOff ? '' : 'checked'} style="width:auto"> Actif (porté, en main)</label>
+          <p class="small muted" style="margin:6px 0 0">Le bonus s'ajoute partout : caractéristique (et toutes les compétences qui en dépendent), compétence, tests et lanceur de dés. « Corps à corps » vaut pour toutes ses spécialisations ; une compétence précise (« Corps à corps (Escrime) ») seulement pour elle. Décoche « Actif » quand l'objet est rangé.</p>
+        </div>`,
+      onOpen: (f) => {
+        const box = f.querySelector('.magic-box'); const list = f.querySelector('.eff-list');
+        f.magic.onchange = () => { box.hidden = !f.magic.checked; if (f.magic.checked && !list.children.length) list.insertAdjacentHTML('beforeend', effRow()); };
+        f.querySelector('[data-eff-add]').onclick = () => list.insertAdjacentHTML('beforeend', effRow());
+        list.addEventListener('click', (e) => { const b = e.target.closest('[data-eff-del]'); if (b) b.closest('.eff-row').remove(); });
+      },
+      actions: [
+        ...(i >= 0 ? [{ label: icon('trash'), cls: 'ghost', onClick: () => { c.items.splice(i, 1); commit(); } }, 'spacer'] : []),
+        cancel,
+        { label: 'Enregistrer', primary: true, onClick: (f) => {
+          Object.assign(it, { name: f.name.value.trim() || 'Objet', qty: num(f.qty.value), enc: num(f.enc.value), notes: f.notes.value.trim() });
+          const effs = [...f.querySelectorAll('.eff-row')].map((r) => ({ target: r.querySelector('[name=efft]').value, value: num(r.querySelector('[name=effv]').value) })).filter((e) => e.target && e.value);
+          if (f.magic.checked) {
+            it.magic = true; it.effects = effs;
+            if (f.active.checked) delete it.magicOff; else it.magicOff = true;
+          } else { delete it.magic; delete it.effects; }
+          if (i < 0) c.items.push(it);
+          commit();
+        } },
+      ],
+    });
+  },
+  toggleItemMagic(el) {
+    const it = C().items[+el.dataset.i];
+    if (!it) return;
+    if (it.magicOff) delete it.magicOff; else it.magicOff = true;
+    commit();
   },
   qty(el) {
     const c = C(); const it = c.items[+el.dataset.i];
