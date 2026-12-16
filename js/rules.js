@@ -145,12 +145,12 @@ export function talentCharBonus(c, key) {
   return { value, names };
 }
 
-// Objets magiques du Sac : it.magic + it.effects = [{ target: 'Dex' | 'Corps à corps (Escrime)', value: 10 }].
+// Objets et armes magiques du Sac : o.magic + o.effects = [{ target: 'Dex' | 'Corps à corps (Escrime)', value: 10 }].
 // Comptés partout (caractéristiques, compétences, tests) tant que l'objet est actif (pas de it.magicOff).
 const isCharKey = (k) => CHARS.some((x) => x.key === k);
 export function activeItemEffects(c) {
   const out = [];
-  for (const it of c.items || []) {
+  for (const it of [...(c.items || []), ...(c.weapons || [])]) {
     if (!it.magic || it.magicOff || !(+(it.qty ?? 1) > 0)) continue;
     for (const e of it.effects || []) if (e.target && +e.value) out.push({ target: e.target, value: +e.value, name: it.name || 'Objet' });
   }
@@ -161,8 +161,9 @@ const sumEffects = (list) => ({ value: list.reduce((t, e) => t + e.value, 0), na
 export const itemCharBonus = (c, key) => sumEffects(activeItemEffects(c).filter((e) => e.target === key));
 // Bonus d'objet d'une compétence : « Corps à corps » vaut pour toutes ses spécialisations, « Corps à corps (Escrime) » pour celle-là
 export function itemSkillBonus(c, s) {
-  const full = norm(skillLabel(s)); const name = norm(s.name);
-  return sumEffects(activeItemEffects(c).filter((e) => !isCharKey(e.target) && (norm(e.target) === full || norm(e.target) === name)));
+  // « Corps à corps (base) » est aussi une forme de « Corps à corps »
+  const full = norm(skillLabel(s)); const name = norm(s.name); const root = full.replace(/\s*\(.*\)$/, '');
+  return sumEffects(activeItemEffects(c).filter((e) => !isCharKey(e.target) && [full, name, root].includes(norm(e.target))));
 }
 // Texte court d'un effet : « +10 Dex », « +20 Corps à corps (Escrime) »
 export const effectLabel = (e) => `${+e.value > 0 ? '+' : ''}${+e.value || 0} ${e.target}`;
@@ -417,9 +418,10 @@ export function magicItemBonuses(c) {
     const m = norm(text(o)).match(MAGIC_BONUS_RE);
     if (m) out.push({ kind, i, name: o.name || 'Objet', value: +m[1], skill: m[2] === 'focalisation' ? 'channel' : 'cast', on: !o.magicOff });
   });
-  scan(c.weapons, 'weapons', (w) => `${w.name} ${w.qualities || ''}`);
-  // un objet magique avec des effets saisis les compte déjà partout : on ne relit pas ses notes
-  scan(c.items, 'items', (it) => (it.magic && (it.effects || []).length ? '' : `${it.name} ${it.notes || ''}`));
+  const hasFx = (o) => o.magic && (o.effects || []).length;
+  scan(c.weapons, 'weapons', (w) => (hasFx(w) ? '' : `${w.name} ${w.qualities || ''}`));
+  // un objet ou une arme magique avec des effets saisis les compte déjà partout : on ne relit pas son texte
+  scan(c.items, 'items', (it) => (hasFx(it) ? '' : `${it.name} ${it.notes || ''}`));
   return out;
 }
 export const magicItemBonus = (c, skill) => magicItemBonuses(c).filter((b) => b.skill === skill && b.on).reduce((t, b) => t + b.value, 0);
