@@ -1,5 +1,5 @@
 // Service worker : garde l'appli en cache pour qu'elle fonctionne sans internet.
-const VERSION = 'v93';
+const VERSION = 'v94';
 const CACHE = `grimoire-${VERSION}`;
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
@@ -7,6 +7,8 @@ const SHELL = [
   'js/journal-ops.js', 'js/sound.js', 'js/media.js', 'js/sketch.js', 'js/pen.js',
   'icons/favicon-64.png', 'icons/icon-192.png', 'icons/icon-512.png', 'img/chaos.webp', 'img/sigmar.webp', 'img/armure.webp',
   'img/carrieres/chasseur.webp', 'img/carrieres/marin.webp', 'img/carrieres/charlatan.webp', 'img/carrieres/sorcier.webp',
+  // Guide du joueur (bouton « ? »), consultable hors ligne
+  'aide/', 'aide/index.html', 'aide/img/combat.webp', 'aide/img/conseiller.jpg', 'aide/img/fiche.webp', 'aide/img/groupe.webp', 'aide/img/groupe2.webp', 'aide/img/jet.webp', 'aide/img/modes.webp', 'aide/img/progres.jpg', 'aide/img/sac.webp', 'aide/img/tablette-combat.webp', 'aide/img/tablette-fiche.webp', 'aide/img/talents.jpg', 'aide/img/xp.webp',
   // Illustrations selon les Blessures (4 étapes par carrière), pour qu'elles marchent hors connexion
   ...['charlatan', 'chasseur', 'sorcier', 'marin'].flatMap((k) => [1, 2, 3, 4].map((n) => `img/carrieres/${k}-${n}.webp`)),
 ];

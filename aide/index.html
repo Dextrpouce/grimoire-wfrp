@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16110e">
+<title>Aide · Grimoire WFRP</title>
+<link rel="icon" href="../icons/favicon-64.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&display=swap">
+<style>
+/* Guide du joueur : colonne de lecture sur parchemin, captures de l'appli en cadre de téléphone à côté du texte */
+:root {
+  --bg: #efe5cd; --sheet: #f7f0de; --ink: #2b1f15; --muted: #6d5a45; --blood: #8e1d1a; --gold: #a87a26; --green: #3e6e3a;
+  --rule: rgba(80, 55, 25, .22); --chip: rgba(142, 29, 26, .08); --frame: #2a1d14;
+  --title: 'Cinzel', 'Trajan Pro', Georgia, serif;
+  --body: 'Crimson Pro', Georgia, 'Times New Roman', serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17110d; --sheet: #211913; --ink: #eadbc0; --muted: #b19c80; --blood: #e0675d; --gold: #e2bb6a; --green: #8cc283;
+    --rule: rgba(226, 187, 106, .2); --chip: rgba(224, 103, 93, .12); --frame: #3a2a1d; color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: 70px; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 18px; line-height: 1.55;
+  padding: 0 max(16px, env(safe-area-inset-right, 0px)) 56px max(16px, env(safe-area-inset-left, 0px));
+}
+img { max-width: 100%; }
+/* Barre de retour vers l'appli, toujours visible */
+.back-bar { position: sticky; top: 0; z-index: 5; margin: 0 calc(-1 * max(16px, env(safe-area-inset-left, 0px))); padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
+  background: #16110e; color: #f0d48a; display: flex; align-items: center; gap: 12px; box-shadow: 0 2px 10px rgba(0, 0, 0, .3); }
+.back-bar a { font-family: var(--title); font-size: 14px; letter-spacing: .06em; color: #f0d48a; text-decoration: none; padding: 8px 14px; border: 1px solid #f0d48a55; border-radius: 10px; }
+.back-bar span { font-family: var(--title); font-size: 15px; letter-spacing: .08em; margin-left: auto; opacity: .8; }
+.page { max-width: 860px; margin: 0 auto; padding-top: 20px; }
+header.cover { text-align: center; padding-block: 18px 8px; }
+.eyebrow { font-family: var(--title); font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: var(--gold); }
+h1 { font-family: var(--title); font-weight: 800; font-size: clamp(30px, 6vw, 46px); line-height: 1.1; margin: 8px 0 10px; color: var(--blood); text-wrap: balance; }
+.lede { font-size: 20px; color: var(--muted); max-width: 34em; margin: 0 auto; }
+.link-box { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin: 22px auto 0; padding: 12px 14px;
+  background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; max-width: 560px; }
+.link-box code { font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace; font-size: 15px; user-select: all; word-break: break-all; color: var(--ink); }
+button { font: inherit; }
+.copy { font-family: var(--title); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; padding: 8px 14px; border-radius: 8px;
+  border: 1px solid var(--blood); background: var(--blood); color: var(--sheet); cursor: pointer; }
+.copy:focus-visible, a:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+nav.toc { margin: 34px 0 8px; padding: 16px 18px; border-block: 1px solid var(--rule); }
+nav.toc .eyebrow { display: block; margin-bottom: 8px; }
+nav.toc ol { margin: 0; padding-left: 1.3em; columns: 2; column-gap: 28px; }
+nav.toc li { break-inside: avoid; margin-bottom: 4px; }
+@media (max-width: 520px) { nav.toc ol { columns: 1; } }
+a { color: var(--blood); text-underline-offset: 3px; }
+section { padding-top: 30px; }
+h2 { font-family: var(--title); font-weight: 600; font-size: 24px; letter-spacing: .04em; color: var(--blood); margin: 0 0 10px;
+  padding-bottom: 6px; border-bottom: 1px solid var(--rule); text-wrap: balance; }
+h3 { font-family: var(--title); font-weight: 600; font-size: 16px; letter-spacing: .06em; text-transform: uppercase; color: var(--gold); margin: 20px 0 6px; }
+p, li { max-width: 65ch; }
+ol.steps { padding-left: 1.3em; }
+ol.steps li { margin-bottom: 6px; }
+ul { padding-left: 1.2em; }
+li { margin-bottom: 4px; }
+.k { font-family: var(--title); font-size: 13px; letter-spacing: .05em; padding: 1px 8px; border-radius: 6px; background: var(--chip); color: var(--blood); white-space: nowrap; }
+.tip { margin: 14px 0; padding: 12px 14px 12px 16px; border-radius: 10px; background: var(--sheet); border: 1px solid var(--rule); }
+.tip b.lbl { font-family: var(--title); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); display: block; margin-bottom: 2px; }
+.tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin: 12px 0; }
+.tab { padding: 12px 14px; border-radius: 10px; background: var(--sheet); border: 1px solid var(--rule); min-width: 0; }
+.tab .name { font-family: var(--title); font-weight: 600; color: var(--blood); }
+.tab .name small { font-family: var(--body); font-weight: 400; color: var(--muted); font-size: 14px; }
+.tab p { margin: 4px 0 0; font-size: 16px; color: var(--muted); }
+table { width: 100%; border-collapse: collapse; font-size: 16px; font-variant-numeric: tabular-nums; }
+.table-wrap { overflow-x: auto; margin: 10px 0; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-family: var(--title); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.with-shot { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 28px; align-items: start; }
+.with-shot > div { min-width: 0; }
+@media (max-width: 720px) { .with-shot { grid-template-columns: minmax(0, 1fr); } .with-shot figure { justify-self: center; } }
+figure { margin: 6px 0 0; width: 270px; max-width: 100%; }
+figure img { display: block; width: 100%; height: auto; border-radius: 22px; border: 6px solid var(--frame); box-shadow: 0 10px 26px rgba(40, 25, 10, .22); background: var(--frame); }
+figcaption { font-size: 15px; color: var(--muted); margin-top: 8px; line-height: 1.4; text-align: center; }
+.pair { display: flex; flex-wrap: wrap; gap: 22px; justify-content: center; margin: 16px 0 4px; }
+.tablet-wrap { padding-top: 10px; }
+figure.tablet { width: 100%; max-width: 860px; margin: 14px auto 0; }
+figure.tablet img { border-width: 12px; border-radius: 26px; }
+.hero-pc { margin: 14px 0; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--rule); background: var(--sheet);
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; align-items: baseline; }
+.hero-pc .nm { font-family: var(--title); font-weight: 800; color: var(--blood); font-size: 20px; grid-column: 1 / -1; }
+.hero-pc dt { font-family: var(--title); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.hero-pc dd { margin: 0; font-variant-numeric: tabular-nums; }
+footer { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--rule); font-size: 15px; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+<div class="back-bar"><a href="../" id="backLink">← Retour à la fiche</a><span>Aide</span></div>
+<div class="page">
+  <header class="cover">
+    <div class="eyebrow">Warhammer Fantasy Roleplay · 4e édition</div>
+    <h1>Guide du Grimoire WFRP</h1>
+    <p class="lede">Ta feuille de personnage sur téléphone et tablette. Elle fait les calculs, lance les dés et marche même sans réseau.</p>
+    <div class="link-box">
+      <code id="appUrl"></code>
+      <button class="copy" id="copyBtn" type="button">Copier le lien</button>
+    </div>
+  </header>
+
+  <nav class="toc" aria-label="Sommaire">
+    <span class="eyebrow">Sommaire</span>
+    <ol>
+      <li><a href="#installer">Installer l'appli</a></li>
+      <li><a href="#connexion">Se connecter</a></li>
+      <li><a href="#creer">Créer ton personnage</a></li>
+      <li><a href="#modes">Les trois modes de la fiche</a></li>
+      <li><a href="#onglets">Les onglets</a></li>
+      <li><a href="#fiche">La Fiche</a></li>
+      <li><a href="#combat">Pendant un combat</a></li>
+      <li><a href="#sac">Le Sac</a></li>
+      <li><a href="#progression">Dépenser ton XP et le Conseiller XP</a></li>
+      <li><a href="#magie">Magie : mages et prêtres</a></li>
+      <li><a href="#groupe">Le Groupe : caisse et matériel</a></li>
+      <li><a href="#journal">Le Journal de campagne</a></li>
+      <li><a href="#bibliotheque">La bibliothèque partagée</a></li>
+      <li><a href="#synchro">Hors ligne et synchronisation</a></li>
+      <li><a href="#questions">Questions fréquentes</a></li>
+    </ol>
+  </nav>
+
+  <div class="hero-pc" role="note">
+    <div class="nm">Personnage d'exemple : Dieter Vogel</div>
+    <dt>Qui</dt><dd>Humain, Chasseur au 2e échelon, Bronze 4</dd>
+    <dt>Profil</dt><dd>CT 52, F 42, E 40, 15 Blessures, 160 XP à dépenser</dd>
+    <dt>Armes</dt><dd>Arc long de bonne qualité, fronde, épée courte, dague</dd>
+  </div>
+  <p>Les captures de ce guide viennent de sa fiche, telle qu'elle s'affiche sur un téléphone. Ta fiche peut avoir quelques boutons de plus : l'appli continue d'évoluer.</p>
+
+  <section id="tablette" class="tablet-wrap">
+    <h3>Et sur une tablette à l'horizontale</h3>
+    <p>Les onglets passent sur le côté et les cartes se placent côte à côte : toute la fiche de combat tient sur un écran.</p>
+    <figure class="tablet">
+      <img src="img/tablette-combat.webp" width="1200" height="750" alt="Onglet Combat sur tablette horizontale : onglets à gauche, cartes d'attaque, Blessures, points d'armure avec l'illustration du chasseur, Destin et Résilience côte à côte" loading="lazy">
+      <figcaption>L'onglet Combat : attaques, Blessures et armure sur un seul écran.</figcaption>
+    </figure>
+    <figure class="tablet">
+      <img src="img/tablette-fiche.webp" width="1200" height="750" alt="Onglet Fiche sur tablette horizontale : les dix caractéristiques sur une ligne, les compétences sur deux colonnes et les talents à droite" loading="lazy">
+      <figcaption>La Fiche : caractéristiques sur une ligne, compétences sur deux colonnes, talents à droite.</figcaption>
+    </figure>
+  </section>
+
+  <section id="installer">
+    <h2>1. Installer l'appli</h2>
+    <p>Ce n'est pas une appli du Play Store : elle s'installe depuis le navigateur en quelques secondes.</p>
+    <ol class="steps">
+      <li>Sur ton téléphone ou ta tablette Android, ouvre le lien ci-dessus dans <b>Chrome</b>.</li>
+      <li>Touche le menu <span class="k">⋮</span> de Chrome, puis <span class="k">Installer l'application</span> (ou « Ajouter à l'écran d'accueil »). Sur iPhone ou iPad, dans Safari : bouton Partager, puis « Sur l'écran d'accueil ».</li>
+      <li>L'icône du Grimoire apparaît sur ton écran d'accueil. L'appli s'ouvre ensuite en plein écran, comme une appli normale.</li>
+    </ol>
+    <div class="tip"><b class="lbl">Mises à jour</b>L'appli se met à jour toute seule quand tu l'ouvres avec du réseau. Si une nouveauté n'apparaît pas, ferme-la complètement puis rouvre-la.</div>
+  </section>
+
+  <section id="connexion">
+    <h2>2. Se connecter</h2>
+    <p>La connexion est facultative : sans elle, tout reste sur ton appareil. Elle sauvegarde ton personnage en ligne, le retrouve sur tes autres appareils, et donne accès au groupe et à la bibliothèque partagée (carrières, talents, sorts).</p>
+    <ol class="steps">
+      <li>Touche le <b>nuage</b> en haut à droite de l'écran.</li>
+      <li>Choisis ton compte Google, ou connecte-toi avec une adresse e-mail et un mot de passe. Tu restes connecté ensuite, même après avoir fermé l'appli.</li>
+    </ol>
+    <p>Personne d'autre ne peut voir ni modifier tes personnages. Seuls la bibliothèque, le groupe et le journal partagé sont communs aux joueurs.</p>
+  </section>
+
+  <section id="creer">
+    <h2>3. Créer ton personnage</h2>
+    <ol class="steps">
+      <li>À la première ouverture, la fenêtre <b>Nouveau personnage</b> s'affiche toute seule. Plus tard, touche ton nom en haut à gauche, puis <span class="k">+ Nouveau</span>.</li>
+      <li>Donne un <b>nom</b>, choisis ta <b>race</b> et ta <b>carrière</b> dans la liste. La classe se déduit toute seule. Si la carrière est dans la bibliothèque (repère 📚), son schéma complet est chargé, et ses compétences sont ajoutées à ta fiche.</li>
+      <li>Le personnage s'ouvre en <b>mode libre</b> (bandeau bleu). Onglet <b>Fiche</b> : touche chaque caractéristique pour saisir sa valeur <b>initiale</b> et tes augmentations déjà acquises. Fais de même pour les compétences et les talents.</li>
+      <li>Personnage déjà avancé ? Onglet <b>Progrès</b> : touche les chiffres de l'expérience et recopie ton XP <b>actuelle</b> et <b>dépensée</b>. La totale se calcule toute seule.</li>
+      <li>Onglet <b>Carnet</b> : renseigne ton <b>Destin</b>, ta <b>Résilience</b> et ta <b>Motivation</b>, puis le reste de ton identité. Onglet <b>Sac</b> : ajoute tes armes, armures, possessions et ton argent.</li>
+      <li>Quand tout est saisi, touche <span class="k">Terminer</span> dans le bandeau bleu : la fiche repasse en mode normal et se verrouille.</li>
+    </ol>
+    <div class="tip"><b class="lbl">Tu as déjà un fichier de personnage ?</b>Une fiche exportée depuis l'appli (sur un autre appareil, ou par un autre joueur) s'ouvre avec Menu <span class="k">⋮</span> › <span class="k">Importer</span> : le personnage arrive complet, armes et équipement compris.</div>
+  </section>
+
+  <section id="modes">
+    <h2>4. Les trois modes de la fiche</h2>
+    <div class="with-shot">
+      <div>
+        <p>Le bouton en haut de l'écran, à côté de ton nom, ouvre le choix du mode. Il montre le mode actuel et ton XP disponible.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Mode</th><th>À quoi il sert</th></tr></thead>
+            <tbody>
+              <tr><td><b>Normal</b></td><td>Pour jouer. Caractéristiques, compétences et talents sont <b>verrouillés</b> : toucher une valeur lance un test, toucher un talent affiche sa description. C'est le mode à l'ouverture de l'appli.</td></tr>
+              <tr><td><b>Progression</b></td><td>Pour dépenser l'XP gagnée : les boutons <span class="k">+</span> augmentent les valeurs et coûtent de l'XP. Dans l'onglet Progrès, le <b>Conseiller XP</b> t'aide à choisir.</td></tr>
+              <tr><td><b>Libre</b></td><td>Pour saisir un personnage déjà avancé ou corriger une erreur : tout se modifie <b>sans coût d'XP</b>. L'appli demande une confirmation avant d'y passer.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Dans tous les modes, les Blessures, l'Avantage, la Chance, la Corruption, l'équipement, l'argent et les notes restent modifiables : ils changent pendant les séances.</p>
+        <p>Dans le <b>Carnet</b>, l'identité (nom, race, carrière, âge…), la Motivation, le Destin et la Résilience ne se modifient qu'en mode libre ; un 🔒 l'indique. Pour <b>brûler un point de Destin</b> ou de Résilience, passe en mode libre. Les ambitions, le groupe, la psychologie et les mutations restent toujours modifiables.</p>
+      </div>
+      <figure>
+        <img src="img/modes.webp" width="600" height="776" alt="Fenêtre Mode de la fiche : Normal (actuel), Progression et Libre, chacun avec sa description" loading="lazy">
+        <figcaption>Le choix du mode : Normal, Progression ou Libre.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="onglets">
+    <h2>5. Les onglets</h2>
+    <p>Ils sont en bas de l'écran sur téléphone, sur le côté sur tablette, dans cet ordre :</p>
+    <div class="tabs">
+      <div class="tab"><div class="name">Fiche</div><p>Caractéristiques, mouvement, compétences et talents.</p></div>
+      <div class="tab"><div class="name">Combat</div><p>Attaques, défense, initiative, jets favoris, Blessures, armure et notes de combat.</p></div>
+      <div class="tab"><div class="name">Magie <small>· lanceurs de sorts</small></div><p>Juste après Combat, pour passer de l'un à l'autre en un geste. N'apparaît que pour les mages et les prêtres.</p></div>
+      <div class="tab"><div class="name">Sac</div><p>Encombrement, armes, armures, richesses (CO, PA, SC), possessions et objets magiques.</p></div>
+      <div class="tab"><div class="name">Progrès</div><p>XP, Conseiller XP (en mode progression), carrière et échelons, coûts, historique de chaque dépense.</p></div>
+      <div class="tab"><div class="name">Carnet</div><p>Identité, Destin et Résilience, ambitions, psychologie, corruption, notes.</p></div>
+      <div class="tab"><div class="name">Journal</div><p>Une page par séance, les PNJ, les lieux et la carte de la campagne, personnel ou partagé avec le groupe.</p></div>
+      <div class="tab"><div class="name">Groupe</div><p>La caisse, les dettes, le matériel commun, les ventes, les objets de quête et le personnel, partagés entre les joueurs.</p></div>
+      <div class="tab"><div class="name">Biblio</div><p>Carrières, talents et sorts partagés, avec une recherche.</p></div>
+    </div>
+    <p>Le bouton <span class="k">?</span> en haut à droite ouvre ce guide à tout moment.</p>
+  </section>
+
+  <section id="fiche">
+    <h2>6. La Fiche</h2>
+    <div class="with-shot">
+      <div>
+        <h3>Caractéristiques</h3>
+        <p>Chaque case montre la valeur actuelle et, en dessous, le détail : la CT de Dieter affiche <b>52</b>, soit 37 de départ, 10 augmentations et +5 de son talent Tireur précis.</p>
+        <ul>
+          <li>Une <b>bordure dorée</b> marque les caractéristiques de ta carrière.</li>
+          <li>Le <b>★</b> signale un bonus de talent, le <b>🪄</b> un bonus d'objet, déjà comptés dans la valeur.</li>
+          <li>Le mouvement, la marche et la course se calculent tout seuls.</li>
+        </ul>
+        <h3>Compétences</h3>
+        <ul>
+          <li>Classées par ordre alphabétique <b>colonne par colonne</b> sur tablette : la colonne de gauche se lit de haut en bas, puis celle de droite.</li>
+          <li>Pour chacune : sa caractéristique, tes augmentations et la valeur finale à réussir.</li>
+          <li>Les filtres <span class="k">Acquises</span> et <span class="k">Carrière ◆</span> raccourcissent la liste.</li>
+          <li>Touche une compétence pour faire un test. En mode libre, ça ouvre sa modification.</li>
+        </ul>
+        <h3>Talents</h3>
+        <ul>
+          <li>La pastille <b>Niv.</b> montre le niveau du talent, et ses points le maximum : ●●○ = niveau 2 sur 3.</li>
+          <li>Elle passe en <b style="color:var(--blood)">rouge</b> si un talent dépasse son maximum : corrige-le en mode libre.</li>
+        </ul>
+      </div>
+      <figure>
+        <img src="img/fiche.webp" width="600" height="1092" alt="Onglet Fiche : caractéristiques (CC 26, CT 52, F 42, E 40…) et début de la liste des compétences" loading="lazy">
+        <figcaption>La Fiche de Dieter : CT 52 avec son ★ de talent, puis ses compétences.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="combat">
+    <h2>7. Pendant un combat</h2>
+    <div class="with-shot">
+      <div>
+        <h3>La barre du haut</h3>
+        <p>Elle reste visible quand tu fais défiler l'écran : <b>Blessures</b>, <b>Avantage</b> et <b>Chance</b>, chacun avec ses boutons <span class="k">−</span> et <span class="k">+</span>, puis <b>Esquive</b>, <b>Parade</b> et <b>Initiative</b>, à toucher pour lancer.</p>
+        <h3>Les cartes d'attaque</h3>
+        <ul>
+          <li>Chaque arme a sa carte. Le grand chiffre est la <b>valeur à réussir</b>, bonus compris : l'arc long de Dieter affiche <b style="color:var(--green)">72</b>, soit Projectiles (Arc) 62 et +10 de l'atout Précise. Chaque point d'Avantage ajoute +10.</li>
+          <li>Les dégâts sont déjà calculés avec ton Bonus de Force et tes talents (Tir précis, Coups puissants).</li>
+          <li>Les pastilles <b style="color:var(--green)">vertes</b> sont les atouts de l'arme, les <b style="color:var(--blood)">rouges</b> ses défauts, les dorées <b style="color:var(--gold)">★</b> tes talents utiles avec cette arme. <b>Touche une pastille</b> pour lire son effet. Ceux marqués ⚙ sont appliqués tout seuls aux jets.</li>
+        </ul>
+        <h3>Défense et initiative</h3>
+        <ul>
+          <li><b>Esquive</b> et <b>Parade</b> sont prêtes à lancer. La Parade prend ta meilleure arme de mêlée ; une arme <b>Défensive</b> ajoute +10.</li>
+          <li>Au début du combat, touche <span class="k">Initiative</span> : l'appli lance ton Initiative + 1d10, avec le bonus de Réflexes de Combat. Le score reste affiché jusqu'à la fin du combat.</li>
+        </ul>
+        <h3>Jets favoris</h3>
+        <p>Les tests que tu fais souvent (« Charger », « Résister à la peur », « Fouiller »…) : <span class="k">+ Jet favori</span>, puis un nom, la compétence ou la caractéristique, la difficulté et le bonus ou malus habituels. Chaque jet devient un bouton qui montre la valeur à atteindre et ouvre le lanceur déjà réglé. Le crayon sert à le modifier ou le supprimer. La carte existe aussi dans l'onglet Magie.</p>
+      </div>
+      <figure>
+        <img src="img/combat.webp" width="600" height="1369" alt="Onglet Combat : barre Blessures 15/15, Avantage 0, Chance 5/5, puis les cartes d'attaque Dague 33, Épée courte 33, Fronde 57, Arc long 72" loading="lazy">
+        <figcaption>Les attaques de Dieter : l'arc long à 72 grâce à Précise.</figcaption>
+      </figure>
+    </div>
+
+    <div class="with-shot">
+      <div>
+        <h3>Lancer les dés</h3>
+        <ol class="steps">
+          <li>Touche la carte de l'arme. Le lanceur de dés s'ouvre avec la <b>cible</b> déjà calculée.</li>
+          <li>Choisis la difficulté, puis <span class="k">Lancer les dés</span>, ou saisis ton propre jet et touche <span class="k">OK</span>.</li>
+          <li>Le résultat donne la réussite ou l'échec, les <b>DR</b>, un critique ou une maladresse sur un double, la <b>localisation</b> touchée et les <b>dégâts</b>.</li>
+          <li>Après un échec : <span class="k">Relancer (1 Chance)</span>. Après une réussite : <span class="k">+1 Avantage</span>.</li>
+        </ol>
+        <p>Sur la capture, Dieter tire à l'arc et fait <b>34</b> pour une cible de 72 : réussite avec 4 DR. Les chiffres inversés (43) donnent le bras droit, et les dégâts valent 12, avant l'Endurance et l'armure de la cible.</p>
+        <p><span class="k">Autre test</span> lance n'importe quelle compétence ou caractéristique ; <span class="k">Autres dés</span> lance une formule libre (1d6+1, 2d10…), par exemple une potion de soins.</p>
+        <h3>Encaisser un coup</h3>
+        <p>Bouton <span class="k">Encaisser un coup</span> dans la carte Blessures : entre les dégâts reçus et la localisation, l'appli retire ton Bonus d'Endurance et tes points d'armure.</p>
+        <h3>Notes de combat</h3>
+        <p>Un champ libre pour les états en cours, l'ennemi ciblé ou un rappel du MJ.</p>
+        <h3>Points d'armure</h3>
+        <p>Tes PA s'affichent autour d'une illustration de ta carrière : un chasseur pour Dieter, un mage pour le Sorcier…</p>
+      </div>
+      <figure>
+        <img src="img/jet.webp" width="600" height="1038" alt="Lanceur de dés pour l'arc long : cible 72 avec Précise +10, jet de 34, réussite +4 DR, touché au bras droit, 12 dégâts" loading="lazy">
+        <figcaption>Un tir à l'arc : 34 sur 72, 4 DR, bras droit, 12 dégâts.</figcaption>
+      </figure>
+    </div>
+    <div class="tip"><b class="lbl">Deux traductions</b>Il existe deux traductions françaises de WFRP 4e, avec des noms parfois différents. Atouts d'armes : <b>Précise</b> donne +10 à l'attaque, <b>Défensive</b> +10 à la parade ; les autres (Perforante, Impact, Lente…) s'affichent en rappel. Pour les talents, les deux noms sont reconnus : Perspicace ou Minutieux, Tireur de précision ou Bon Tireur, Destinée ou Condamné…</div>
+  </section>
+
+  <section id="sac">
+    <h2>8. Le Sac</h2>
+    <div class="with-shot">
+      <div>
+        <ul>
+          <li>En haut, l'<b>encombrement</b> : Dieter porte 7 sur 8 au maximum (BF + BE).</li>
+          <li><b>Armes</b> : touche une arme pour la modifier. Tu y choisis la <b>compétence utilisée</b>, par exemple Projectiles (Arc), et tu coches ses atouts et défauts.</li>
+          <li><b>Armure</b> : l'interrupteur indique si elle est portée. Les points d'armure se répartissent seuls sur la silhouette de l'onglet Combat.</li>
+          <li><b>Richesses</b> : <span class="k">Payer</span> et <span class="k">Recevoir</span> font le change tout seuls (1 CO = 20 PA = 240 SC).</li>
+          <li><b>Possessions</b> : les boutons <span class="k">−</span> et <span class="k">+</span> changent la quantité, pratique pour les potions ou les flèches. Un objet dont la note contient une formule (« Potion de soins 1d6+1 ») a un bouton dé ; pour un soin, <span class="k">Soigner</span> ajoute les Blessures et retire une potion.</li>
+          <li><b>Objets magiques</b> : dans la fenêtre d'un objet, d'une arme ou d'une armure, ajoute ses effets (« +10 Dex », « +20 Corps à corps », « +10 Focalisation »). Ils comptent partout tant que l'objet est <b>actif</b> (pastille à décocher quand il est rangé).</li>
+        </ul>
+      </div>
+      <figure>
+        <img src="img/sac.webp" width="600" height="1307" alt="Onglet Sac : encombrement 7/8, quatre armes, armure en cuir et possessions" loading="lazy">
+        <figcaption>Le Sac de Dieter : encombrement 7/8, armes et armure de cuir.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="progression">
+    <h2>9. Dépenser ton XP</h2>
+    <ol class="steps">
+      <li>Onglet <b>Progrès</b> : touche <span class="k">+ Gagner de l'XP</span> et entre ce que le MJ t'a donné.</li>
+      <li>Passe en <b>mode progression</b> : bouton du mode en haut de l'écran, ou <span class="k">Mode progression</span> dans l'onglet Progrès.</li>
+      <li>Des boutons <b>+</b> apparaissent à côté des caractéristiques, compétences et talents, avec leur coût. Les dorés suivent ta carrière ; les rosés sont hors carrière et coûtent le double (seulement avec l'accord du MJ). S'il te manque de l'XP, le coût s'affiche en pointillés gris.</li>
+      <li>Une erreur ? Le bouton ↶ de l'historique annule la dernière dépense et te rend l'XP.</li>
+    </ol>
+    <div class="tip"><b class="lbl">Règles du livre ou de la table</b>Le coût des talents et des sorts suit soit les règles du livre, soit des règles de la table (talents plus chers, nombre de sorts plafonné, talent offert à chaque échelon). Le choix se fait dans l'onglet <b>Groupe</b> et vaut pour tous ses joueurs ; demande à ton MJ lesquelles vous suivez.</div>
+    <div class="with-shot" id="conseiller">
+      <div>
+        <h3>Le Conseiller XP</h3>
+        <p>En <b>mode progression</b>, l'onglet Progrès affiche le Conseiller XP sous la carte Expérience. Il ne dépense rien tout seul : il te dit quoi acheter, et pourquoi.</p>
+        <ul>
+          <li><b>Notre conseil</b> résume en une phrase le mieux à faire avec ton XP. Pour Dieter : il lui faut 300 XP pour terminer son échelon ; en attendant, Projectiles (Arc) pour 20 XP.</li>
+          <li><b>1. Terminer l'échelon</b> montre ce qui manque (caractéristiques, compétences, talent), le coût total et les achats <b>les moins chers</b> pour y arriver, avec le calcul (« 4 × 30 »). Chaque bouton achète toutes les augmentations de sa ligne ; <span class="k">Acheter les 4</span> fait tout d'un coup, après confirmation.</li>
+          <li><b>2. Meilleurs rapports</b> classe les achats qui rapportent le plus pour leur prix : Robuste (ton Bonus d'Endurance en Blessures), un talent à +5, un seuil de bonus tout proche, une compétence d'arme moins chère que sa caractéristique, les compétences encore à 10 XP, la dernière augmentation avant que le prix monte.</li>
+          <li><b>À savoir</b> rappelle qu'une caractéristique hors carrière coûte le double : mieux vaut monter ses compétences.</li>
+        </ul>
+        <div class="tip"><b class="lbl">Changer d'avis</b>Chaque augmentation achetée par le conseiller a sa propre ligne dans l'historique : le bouton ↶ les annule une par une et te rend l'XP.</div>
+      </div>
+      <figure>
+        <img src="img/conseiller.jpg" width="390" height="1219" alt="Conseiller XP : il manque 140 XP pour finir l'échelon (Dextérité, Intuition, Résistance, Survie en extérieur, 300 XP), en attendant Projectiles (Arc) pour 20 XP" loading="lazy">
+        <figcaption>Le Conseiller XP de Dieter : 300 XP pour finir son échelon, Projectiles (Arc) en attendant.</figcaption>
+      </figure>
+    </div>
+    <h3>Choisir un nouveau talent</h3>
+    <ul>
+      <li><span class="k">Acheter un talent</span> ouvre la <b>liste des talents de ta carrière</b>, rangés par échelon, avec leur coût et ce que tu possèdes déjà. Les échelons à venir sont grisés.</li>
+      <li>Le ◆ marque les talents de l'échelon actuel : il faut en prendre un pour le terminer.</li>
+      <li>Un talent « au choix » demande sa précision : Bon marcheur (Forêts), Sens aiguisé (Vue)…</li>
+      <li>Sous chaque talent, deux lignes disent ce qu'il fait.</li>
+      <li>Le champ du bas sert pour un talent hors carrière, au coût doublé.</li>
+    </ul>
+    <p>La carte <b>Carrière</b> de l'onglet Progrès indique ce qu'il te manque pour terminer ton échelon, liste ses talents avec ce qu'ils font (touche un talent pour lire toute sa description) et, en mode progression, un bouton d'achat, et propose l'échelon suivant quand tu y as droit. Au nouvel échelon, ses compétences s'ajoutent à ta fiche.</p>
+    <div class="pair">
+      <figure>
+        <img src="img/progres.jpg" width="390" height="948" alt="Carte Carrière en mode progression : Chasseur échelon 2, ce qu'il manque pour le terminer, puis les talents de l'échelon et leur bouton d'achat" loading="lazy">
+        <figcaption>Progrès : l'échelon à terminer, ses talents et ce qu'ils font.</figcaption>
+      </figure>
+      <figure>
+        <img src="img/talents.jpg" width="370" height="824" alt="Fenêtre Acheter un talent : talents de l'échelon 2 du Chasseur avec leur effet et leur coût" loading="lazy">
+        <figcaption>Acheter un talent : la liste de la carrière, échelon par échelon.</figcaption>
+      </figure>
+      <figure>
+        <img src="img/xp.webp" width="600" height="969" alt="Fiche en mode progression : un bouton de coût sous chaque caractéristique, doré pour celles de la carrière" loading="lazy">
+        <figcaption>Le mode progression : un bouton de coût sous chaque valeur.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="magie">
+    <h2>10. Magie : mages et prêtres</h2>
+    <p>L'onglet <b>Magie</b> se place juste après Combat. Il n'apparaît que pour les personnages qui ont droit à des sorts : un talent de magie ou de foi (Magie des Arcanes, Magie Mineure, Béni, Invoquer…), des sorts, ou la compétence Langue (Magick), Focalisation ou Prière. Dieter, chasseur, ne l'a donc pas. Dans le Carnet, le réglage <span class="k">Onglet Magie</span> permet de le forcer ou de le masquer.</p>
+    <h3>Tes pouvoirs</h3>
+    <ul>
+      <li>En haut : <b>Langue (Magick)</b> pour lancer, <b>Focalisation</b>, <b>FM</b> et <b>BFM</b>, et ta <b>Corruption</b>. Touche une compétence pour faire un test. Un objet « +10 Focalisation » (bâton…) s'ajoute tant qu'il est coché en main.</li>
+      <li>Pour un prêtre, une ligne en plus : <b>Prière</b> et <b>Péché</b> (avec <span class="k">−</span> et <span class="k">+</span>).</li>
+    </ul>
+    <h3>Focaliser avant un sort difficile</h3>
+    <ol class="steps">
+      <li>Touche <span class="k">Focaliser</span> : l'appli lance le test de Focalisation et ajoute les DR obtenus au compteur.</li>
+      <li>Le NI de tes sorts affiche alors le <b>NI restant</b>, réduit d'autant.</li>
+      <li>Le compteur repart à 0 dès que le sort est lancé. Les boutons <span class="k">−</span> et <span class="k">+</span> permettent de le corriger.</li>
+    </ol>
+    <h3>Lancer un sort ou une prière</h3>
+    <ul>
+      <li>Chaque sort a sa carte : NI, portée, cible et durée <b>calculées pour toi</b> (par exemple « FM mètres (= 45) »), et son effet.</li>
+      <li><span class="k">Lancer</span> utilise ta Langue (Magick). L'appli dit si le sort part : il faut au moins autant de DR que le NI restant. Les DR en trop sont affichés.</li>
+      <li>Sur un double réussi, <b>incantation critique</b> ; sur une maladresse, <b>incident</b>, avec un bouton pour le tirer et « +1 Corruption ».</li>
+      <li>Les effets chiffrés sont repris du texte du sort : dégâts d'un projectile magique, soin à appliquer sur toi, PA ajoutés à l'armure tant que le sort est <b>actif</b> (compte à rebours en rounds).</li>
+      <li><span class="k">Prier</span> apparaît pour les bénédictions et les miracles, et utilise ta Prière.</li>
+    </ul>
+    <h3>Le grimoire</h3>
+    <p>Un sort peut être <b>appris</b> ou seulement <b>dans le grimoire</b> (noté, pas encore appris). Un sort du grimoire se lance quand même en lisant le grimoire, avec un <b>NI doublé</b>. En mode progression, <span class="k">Apprendre</span> débite l'XP ; un avertissement apparaît s'il manque un talent ou si le sort est hors de ton domaine.</p>
+    <p>Pour ajouter un sort : <span class="k">+ Sort / prière</span>, ou <span class="k">Parcourir la bibliothèque</span> pour choisir parmi les sorts partagés.</p>
+  </section>
+
+  <section id="groupe">
+    <h2>11. Le Groupe : caisse et matériel</h2>
+    <p>L'onglet <b>Groupe</b> remplace la feuille du trésorier. Tous les joueurs du groupe le voient et peuvent le modifier ; chaque changement est noté dans un <b>journal</b> (qui, quand, quoi) et s'affiche en direct chez les autres.</p>
+    <h3>Créer ou rejoindre le groupe (une seule fois)</h3>
+    <ol class="steps">
+      <li>Connecte-toi avec le <b>nuage</b>, en haut à droite.</li>
+      <li>Un seul joueur ouvre l'onglet <b>Groupe</b> et touche <span class="k">Créer le groupe</span>. L'appli lui donne un <b>code</b> à transmettre aux autres.</li>
+      <li>Les autres touchent <span class="k">Rejoindre avec un code</span> et saisissent ce code. La caisse et le matériel du groupe apparaissent.</li>
+    </ol>
+    <div class="with-shot">
+      <div>
+        <h3>La caisse et les dettes</h3>
+        <ul>
+          <li><span class="k">Payer</span> et <span class="k">Recevoir</span> demandent un montant et un <b>motif</b>, écrit dans le journal. La monnaie est changée toute seule (1 CO = 20 PA = 240 SC).</li>
+          <li><b>Dettes envers la caisse</b> : <span class="k">+ Dette</span> note qui doit combien ; la case « L'argent sort de la caisse » sert pour une avance. <span class="k">Remboursé</span> remet l'argent dans la caisse, même en partie.</li>
+          <li><b>Personnel et frais réguliers</b> : par exemple « 1 marin, 25 PA par mois ». <span class="k">Payer</span> retire la somme de la caisse et retient la date.</li>
+        </ul>
+      </div>
+      <figure>
+        <img src="img/groupe.webp" width="600" height="1161" alt="Onglet Groupe : caisse en CO, PA et SC, dettes de trois personnages, un marin payé chaque mois" loading="lazy">
+        <figcaption>La caisse, les dettes et le personnel.</figcaption>
+      </figure>
+    </div>
+    <div class="with-shot">
+      <div>
+        <h3>Le matériel et les objets</h3>
+        <ul>
+          <li><b>Matériel commun</b> : rangé par lieu (chariot, bateau, planque…), avec les boutons <span class="k">−</span> et <span class="k">+</span> et une note (« Soigne 1d6+1 »). Touche un objet pour le modifier, ou <span class="k">Donner 1 à</span> ton personnage : il arrive dans ton Sac.</li>
+          <li><b>À vendre</b> : un prix estimé ; <span class="k">Vendu</span> demande le prix réel et le met dans la caisse.</li>
+          <li><b>Objets de quête</b> : un médaillon, des documents…</li>
+          <li><b>Journal</b> : les dernières opérations, et un bouton pour tout voir.</li>
+        </ul>
+        <div class="tip"><b class="lbl">Sans réseau</b>Tout reste modifiable : chaque changement s'applique sur ton téléphone et attend dans une file, marqué ⏳ dans le journal. Un bandeau indique combien de modifications attendent. Elles partent toutes seules dès que tu <b>ouvres l'appli avec du réseau</b>.</div>
+        <p>Les modifications de tous les joueurs <b>s'additionnent</b> : si tu reçois 10 CO hors ligne pendant qu'un autre paie 5 CO, la caisse fait bien +10 − 5. Seule une opération devenue impossible est écartée (par exemple, rembourser une dette déjà soldée par un autre joueur), et le bandeau le signale.</p>
+      </div>
+      <figure>
+        <img src="img/groupe2.webp" width="600" height="1184" alt="Matériel commun rangé par lieu avec quantités, un objet à vendre et un objet de quête" loading="lazy">
+        <figcaption>Le matériel commun, les ventes et les objets de quête.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="journal">
+    <h2>12. Le Journal de campagne</h2>
+    <ul>
+      <li>Une <b>page par séance</b> : résumé, PNJ rencontrés, lieux visités, butin, pistes à suivre, et un croquis au stylet.</li>
+      <li>Des fiches pour les <b>PNJ</b> et les <b>lieux</b> (image, attitude, où les trouver), et une <b>carte</b> de la campagne avec des épingles.</li>
+      <li>Le journal est <b>personnel</b> dans ta fiche, ou <b>partagé</b> avec le groupe dès que tu en fais partie. Tes <b>notes secrètes</b> restent visibles par toi seul.</li>
+    </ul>
+  </section>
+
+  <section id="bibliotheque">
+    <h2>13. La bibliothèque partagée</h2>
+    <p>L'onglet <b>Biblio</b> regroupe ce que les joueurs ont saisi une fois pour tous :</p>
+    <ul>
+      <li><b>Carrières</b> : choisis-en une à la création, son schéma se charge tout seul.</li>
+      <li><b>Talents</b> : en ajoutant un talent, sa description et son maximum se remplissent seuls.</li>
+      <li><b>Sorts</b> : touche un sort, puis <span class="k">Ajouter à mon personnage</span>. Il arrive dans l'onglet Magie avec sa portée et sa durée calculées pour toi.</li>
+    </ul>
+    <p>Pour en ajouter : Menu <span class="k">⋮</span> › <span class="k">Importer</span> un fichier de carrières, de talents ou de sorts. La bibliothèque des autres n'apparaît qu'une fois connecté via le nuage. Chacun ne peut modifier que ce qu'il a lui-même ajouté.</p>
+  </section>
+
+  <section id="synchro">
+    <h2>14. Hors ligne et synchronisation</h2>
+    <p>Tout est enregistré <b>sur ton appareil</b> d'abord : l'appli fonctionne sans réseau, par exemple dans une cave sans connexion. Dès que le réseau revient, tes changements partent en ligne. La pastille du nuage indique où tu en es :</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Pastille</th><th>Signification</th></tr></thead>
+        <tbody>
+          <tr><td><span class="dot" style="background:#5c9a55"></span>Verte</td><td>Tout est synchronisé.</td></tr>
+          <tr><td><span class="dot" style="background:#c99a3e"></span>Jaune</td><td>Changements enregistrés sur l'appareil, en attente d'envoi.</td></tr>
+          <tr><td><span class="dot" style="background:#b8322a"></span>Rouge</td><td>Connexion à refaire : touche le nuage.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><b>Avant une séance sans réseau</b>, ouvre l'appli une fois avec du réseau : elle se met à jour et garde tout ce qu'il faut pour fonctionner hors ligne (fiches, dés, talents, sorts, groupe, journal et ce guide). Après la séance, rouvre-la avec du réseau pour tout envoyer.</p>
+    <p>Ton personnage se retrouve sur tous tes appareils connectés au même compte. Si tu le modifies sur deux appareils sans réseau, c'est la version modifiée <b>en dernier</b> qui l'emporte.</p>
+  </section>
+
+  <section id="questions">
+    <h2>15. Questions fréquentes</h2>
+    <h3>J'ai une erreur 404 en ouvrant le lien</h3>
+    <p>L'adresse est sensible aux majuscules. Le plus simple : copie le lien en haut de ce guide.</p>
+    <h3>Je ne peux plus modifier une caractéristique ou un talent</h3>
+    <p>C'est le mode normal, qui protège ta fiche pendant le jeu. Pour dépenser de l'XP, passe en mode progression ; pour corriger une erreur, en mode libre (bouton du mode en haut de l'écran).</p>
+    <h3>Comment garder une copie de sécurité ?</h3>
+    <p>Menu <span class="k">⋮</span> › <span class="k">Exporter (JSON)</span> enregistre tes personnages dans un fichier. <span class="k">Importer</span> les restaure.</p>
+    <h3>Je change de téléphone</h3>
+    <p>Installe l'appli sur le nouveau et connecte-toi avec le même compte : tes personnages, la bibliothèque et le groupe reviennent tout seuls. Sans connexion, exporte tes personnages sur l'ancien et importe le fichier sur le nouveau.</p>
+    <h3>Un nom ou un effet diffère de mon livre</h3>
+    <p>Il existe deux traductions françaises, avec des noms parfois différents ; l'appli reconnaît les deux pour la plupart des talents. Pour un talent ou un sort qui manque, ajoute-le à la main ou importe-le dans la bibliothèque.</p>
+  </section>
+
+  <footer>Grimoire WFRP · feuille de personnage non officielle pour Warhammer Fantasy Roleplay 4e. Les règles complètes restent dans ton livre de base.</footer>
+</div>
+
+<script>
+  // Lien de l'appli : l'adresse où ce guide est servi, sans « aide/ »
+  const appUrl = new URL('../', location.href).href;
+  document.getElementById('appUrl').textContent = appUrl;
+  // Ouvert depuis l'appli : le retour revient à l'écran quitté (onglet, défilement)
+  document.getElementById('backLink').addEventListener('click', (e) => {
+    if (history.length > 1 && document.referrer && new URL(document.referrer).href.startsWith(appUrl)) { e.preventDefault(); history.back(); }
+  });
+  document.getElementById('copyBtn').addEventListener('click', async (e) => {
+    try { await navigator.clipboard.writeText(appUrl); e.target.textContent = 'Lien copié'; }
+    catch {
+      const r = document.createRange(); r.selectNodeContents(document.getElementById('appUrl'));
+      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      e.target.textContent = 'Lien sélectionné';
+    }
+    setTimeout(() => { e.target.textContent = 'Copier le lien'; }, 2000);
+  });
+</script>
+</body>
+</html>

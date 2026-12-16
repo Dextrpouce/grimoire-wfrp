@@ -43,6 +43,7 @@ const ICONS = {
   wand: '<path d="M4 20L15 9"/><path d="M17 3v3M15.5 4.5h3M20 8v2M19 9h2M13 4v1.5M12.2 4.8h1.6"/>',
   sword: '<path d="M20 4l-.6 3.4L10 16.8 7.2 14 16.6 4.6z"/><path d="M5.2 12.4l6.4 6.4"/><path d="M8.4 15.6 4.2 19.8"/><circle cx="3.6" cy="20.4" r=".9"/>',
   die: '<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2"/><circle cx="15" cy="15" r="1.2"/><circle cx="15" cy="9" r="1.2"/><circle cx="9" cy="15" r="1.2"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
   skull: '<path d="M12 3a8 8 0 0 0-8 8c0 3 1.5 4.8 3 5.6V20h10v-3.4c1.5-.8 3-2.6 3-5.6a8 8 0 0 0-8-8z"/><circle cx="9" cy="11" r="1.6"/><circle cx="15" cy="11" r="1.6"/><path d="M11 20v-2M13 20v-2"/>',
 };
 const icon = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
@@ -342,12 +343,15 @@ const plusBtn = (c, cost, act, data, inCareer = true) => (cost <= avail(c)
 
 // ================= Rendu =================
 let welcomeOpened = false;
+// Guide du joueur (aide/index.html, gardé hors ligne) : bouton « ? » en haut à droite
+const helpBtn = `<a class="icon-btn" href="aide/" aria-label="Aide" title="Aide">${icon('help')}</a>`;
 function renderWelcome() {
   const st = store.status;
   $app.innerHTML = `<div class="shell">
     <header class="topbar">
       <div class="who"><span class="crest">?</span><span class="who-txt"><div class="who-name">Aucun personnage</div><div class="who-sub">Crée ton premier personnage</div></span></div>
-      <button id="syncBtn" class="icon-btn sync-${st.state}" data-act="syncNow" title="${esc(st.message)}" aria-label="Synchronisation">${icon('cloud')}<span class="sync-dot"></span></button>
+      ${helpBtn}
+    <button id="syncBtn" class="icon-btn sync-${st.state}" data-act="syncNow" title="${esc(st.message)}" aria-label="Synchronisation">${icon('cloud')}<span class="sync-dot"></span></button>
       <button class="icon-btn" data-act="menu" aria-label="Menu">${icon('dots')}</button>
     </header>
     <main><section class="card welcome">
@@ -390,6 +394,7 @@ function topbar(c) {
       <span class="who-txt"><div class="who-name">${esc(c.name || 'Sans nom')}</div><div class="who-sub">${esc(sub || 'Touchez pour gérer vos personnages')}</div></span>
     </button>
     <button class="lvl-toggle mode-${ui.mode} ${ui.levelUp ? 'on' : ''}" data-act="modeMenu" aria-label="Mode : ${MODES[ui.mode].label}">${icon(MODES[ui.mode].icon)}<span>${ui.mode === 'libre' ? 'Libre' : `${avail(c)} XP`}</span></button>
+    ${helpBtn}
     <button id="syncBtn" class="icon-btn sync-${st.state}" data-act="syncNow" title="${esc(st.message)}" aria-label="Synchronisation">${icon('cloud')}<span class="sync-dot"></span></button>
     <button class="icon-btn" data-act="menu" aria-label="Menu">${icon('dots')}</button>
   </header>`;
