@@ -581,6 +581,7 @@ function viewSante(c) {
         <div class="add-row"><button class="btn ghost small" data-act="rollFree">${icon('die')} Autre test</button><button class="btn ghost small" data-act="rollDice">${icon('die')} Autres dés</button></div>
         <p class="small muted" style="margin:8px 0 0">Touche une attaque, ou Esquive, Parade et Initiative dans la barre du haut, pour lancer les dés. Touche une pastille ★ pour voir l'effet d'un talent. Gère tes armes dans l'onglet Sac.</p>
       </section>
+      ${quickRollsCard(c, 'combat')}
     </div>
     <div class="stack">
       <section class="card wounds">
@@ -717,20 +718,23 @@ function qualityTags(w, list) {
 const stepper = (path, val) => `<span class="step"><button data-act="step" data-p="${path}" data-d="-1">−</button><span class="val">${+val || 0}</span><button data-act="step" data-p="${path}" data-d="1">+</button></span>`;
 
 // ---------- Équipement ----------
+// Objet ou arme magique : pastille actif / rangé et effets en badge
+const magicToggle = (o, k, i) => (o.magic ? `<button class="equip-toggle ${o.magicOff ? '' : 'on'}" data-act="toggleItemMagic" data-k="${k}" data-i="${i}" aria-label="Actif (porté, en main)" title="${o.magicOff ? 'Rangé : effets non comptés' : 'Actif : effets comptés partout'}"></button>` : '');
+const magicBadge = (o) => (o.magic ? ` <span class="badge soft" title="Magique">🪄${(o.effects || []).length ? ` ${esc(o.effects.map(R.effectLabel).join(', '))}` : ''}</span>` : '');
 function viewSac(c) {
   const enc = R.encumbrance(c);
   const ratio = enc.max ? enc.total / enc.max : 0;
   const weapons = c.weapons.map((w, i) => {
     const d = R.weaponDamage(c, w);
-    return `<div class="list-item weapon" data-act="editWeapon" data-i="${i}" role="button"><span class="li-main">
-      <div class="li-title">${esc(w.name)}<span class="dmg">${d != null ? `${d} <small class="muted">(${esc([w.damage, ...R.talentDamageBonus(c, w).names].join(', '))})</small>` : esc(w.damage)}</span></div>
+    return `<div class="list-item weapon" data-act="editWeapon" data-i="${i}" role="button">${magicToggle(w, 'weapons', i)}<span class="li-main">
+      <div class="li-title">${esc(w.name)}${magicBadge(w)}<span class="dmg">${d != null ? `${d} <small class="muted">(${esc([w.damage, ...R.talentDamageBonus(c, w).names].join(', '))})</small>` : esc(w.damage)}</span></div>
       <div class="li-sub">${[w.group, w.reach, w.qualities].filter(Boolean).map(esc).join(' · ')}${w.enc ? ` · Enc ${w.enc}` : ''}</div>
     </span></div>`;
   }).join('') || '<div class="empty">Aucune arme.</div>';
   const armour = c.armour.map((a, i) => `<div class="list-item"><button class="equip-toggle ${a.equipped ? 'on' : ''}" data-act="toggleEquip" data-i="${i}" aria-label="Portée"></button>
     <span class="li-main" data-act="editArmour" data-i="${i}" role="button"><div class="li-title">${esc(a.name)} <span class="badge soft">${a.ap || 0} PA</span></div>
     <div class="li-sub">${(a.locations || []).map((k) => R.LOCATIONS.find((l) => l.key === k)?.name).filter(Boolean).join(', ') || 'Aucune localisation'}${a.enc ? ` · Enc ${a.enc}` : ''}</div>${qualityTags(a, R.ARMOUR_QUALITIES)}</span></div>`).join('') || '<div class="empty">Aucune armure.</div>';
-  const items = c.items.map((it, i) => `<div class="list-item">${it.magic ? `<button class="equip-toggle ${it.magicOff ? '' : 'on'}" data-act="toggleItemMagic" data-i="${i}" aria-label="Actif (porté, en main)" title="${it.magicOff ? 'Rangé : effets non comptés' : 'Actif : effets comptés partout'}"></button>` : ''}<span class="li-main" data-act="editItem" data-i="${i}" role="button"><div class="li-title">${esc(it.name)}${it.magic ? ` <span class="badge soft" title="Objet magique">🪄${(it.effects || []).length ? ` ${esc(it.effects.map(R.effectLabel).join(', '))}` : ''}</span>` : ''}</div><div class="li-sub">${it.enc ? `Enc ${it.enc}` : ''}${it.notes ? ` ${esc(it.notes)}` : ''}</div></span>
+  const items = c.items.map((it, i) => `<div class="list-item">${magicToggle(it, 'items', i)}<span class="li-main" data-act="editItem" data-i="${i}" role="button"><div class="li-title">${esc(it.name)}${magicBadge(it)}</div><div class="li-sub">${it.enc ? `Enc ${it.enc}` : ''}${it.notes ? ` ${esc(it.notes)}` : ''}</div></span>
     ${R.findDice(`${it.name} ${it.notes || ''}`) ? `<button class="icon-btn item-die" data-act="rollItem" data-i="${i}" aria-label="Lancer ${R.findDice(`${it.name} ${it.notes || ''}`)}">${icon('die')}</button>` : ''}
     <span class="qty"><button data-act="qty" data-i="${i}" data-d="-1">−</button><span>${it.qty ?? 1}</span><button data-act="qty" data-i="${i}" data-d="1">+</button></span></div>`).join('') || '<div class="empty">Le sac est vide.</div>';
 
@@ -1234,6 +1238,44 @@ function activeSpellsCard(c) {
   </section>`;
 }
 
+// ---------- Jets favoris : tests réglés par le joueur (cartes Combat et Magie) ----------
+// c.quickRolls = [{ id, tab: 'combat' | 'magie', name, what: 'c:CC' | 's:<id>', skill: nom de la compétence (secours), diff, mod, note }]
+function quickRollSource(c, q) {
+  const [t, v] = String(q.what || '').split(':');
+  if (t === 'c') {
+    const ch = R.CHARS.find((x) => x.key === v);
+    return ch ? { label: `${ch.name} (${v})`, base: R.charValue(c, v), char: v } : null;
+  }
+  // Compétence : par son id, sinon par son nom (fiche réimportée, compétence recréée)
+  const s = c.skills.find((x) => x.id === v) || (q.skill && c.skills.find((x) => R.norm(R.skillLabel(x)) === R.norm(q.skill)));
+  return s ? { label: `${R.skillLabel(s)} (${s.char})`, base: R.skillValue(c, s), sk: s } : null;
+}
+const diffLabel = (d) => (R.DIFFICULTIES.find(([v]) => v === String(d)) || ['', ''])[1].replace(/\s*\(.*/, '');
+function quickRollsCard(c, tab) {
+  const adv = tab === 'combat' ? +c.health.advantage || 0 : 0;
+  const rows = (c.quickRolls || []).filter((q) => q.tab === tab).map((q) => {
+    const src = quickRollSource(c, q);
+    const d = +q.diff || 0; const m = +q.mod || 0;
+    const sign = (n) => (n > 0 ? `+${n}` : `${n}`.replace('-', '−'));
+    const parts = [d ? `<b>${sign(d)}</b> ${esc(diffLabel(q.diff))}` : '', m ? `<b>${sign(m)}</b> bonus` : '', adv ? `<b>+${adv * 10}</b> Avantage` : ''].filter(Boolean);
+    const eff = src ? Math.max(0, src.base + d + m + adv * 10) : '–';
+    return `<div class="attack quick" data-act="quickRoll" data-id="${q.id}" role="button">
+      <div class="atk-main"><div class="li-title">${esc(q.name)}</div>
+        <div class="li-sub">${src ? esc(src.label) : '<span style="color:var(--blood)">compétence introuvable</span>'}</div>
+        ${src && parts.length ? `<div class="atk-bonus">${src.base} ${parts.join(' ')}</div>` : ''}
+        ${q.note ? `<div class="small muted">${esc(q.note)}</div>` : ''}</div>
+      <div class="atk-num"><span class="atk-val ${src && eff > src.base ? 'boosted' : src && eff < src.base ? 'malus' : ''}">${eff}</span><span class="atk-lbl">Cible</span></div>
+      <button type="button" class="icon-btn" data-act="quickEdit" data-id="${q.id}" aria-label="Modifier le jet ${esc(q.name)}">${icon('edit')}</button>
+      <span class="atk-die">${icon('die')}</span>
+    </div>`;
+  }).join('');
+  return `<section class="card">
+    <h2>Jets favoris</h2>
+    ${rows || `<div class="empty">Les tests que tu fais souvent${tab === 'magie' ? ' (Calme contre la peur, Langue (Magick) en armure…)' : ' (Intimidation, Athlétisme pour charger, Perception…)'} : un nom, la compétence et les bonus ou malus habituels, et un bouton pour lancer.</div>`}
+    <div class="add-row"><button class="btn ghost small" data-act="quickEdit" data-tab="${tab}">${icon('plus')} Jet favori</button></div>
+  </section>`;
+}
+
 function viewMagie(c) {
   const ms = R.magicSkills(c);
   const focus = +c.magicFocus || 0;
@@ -1274,6 +1316,7 @@ function viewMagie(c) {
         ${mItems.length ? `<div class="small" style="margin:10px 0 0">${mItems.map((b) => `<label class="row" style="margin:0 0 4px"><input type="checkbox" data-act="toggleMagicItem" data-k="${b.kind}" data-i="${b.i}" ${b.on ? 'checked' : ''} style="width:auto"> 🪄 ${esc(b.name)} en main : +${b.value} ${b.skill === 'channel' ? 'Focalisation' : 'Langue (Magick)'}</label>`).join('')}</div>` : ''}
         <p class="small muted" style="margin:10px 0 0">Touche une compétence pour faire un test. Il en manque une ? Ajoute-la dans l'onglet Fiche (compétence groupée ou avancée). Un objet noté « +10 Focalisation » (arme ou objet du Sac) s'ajoute quand il est en main.</p>
       </section>
+      ${quickRollsCard(c, 'magie')}
       <section class="card">
         <h2>Focalisation</h2>
         <div class="row between">
@@ -2718,6 +2761,56 @@ const A = {
       } }],
     });
   },
+  quickRoll(el) {
+    const c = C(); const q = (c.quickRolls || []).find((x) => x.id === el.dataset.id);
+    if (!q) return;
+    const src = quickRollSource(c, q);
+    if (!src) { toast('Compétence introuvable : modifie le jet (✎)'); return; }
+    // Langue (Magick) et Focalisation gardent leurs effets (objets en main, DR focalisés)
+    const ms = R.magicSkills(c);
+    const magic = src.sk && ms.cast && src.sk.id === ms.cast.id ? 'cast' : null;
+    const channel = !!(src.sk && ms.channel && src.sk.id === ms.channel.id);
+    openRoll({ title: q.name, label: src.label, base: src.base, diff: q.diff || '0', mod: +q.mod || 0, note: q.note,
+      combat: q.tab === 'combat' || src.char === 'I', magic, channel });
+  },
+  quickEdit(el) {
+    const c = C(); const list = c.quickRolls || (c.quickRolls = []);
+    const q = list.find((x) => x.id === el.dataset.id);
+    const tab = q?.tab || el.dataset.tab || 'combat';
+    const opts = [...[...c.skills].sort((a, b) => R.skillLabel(a).localeCompare(R.skillLabel(b), 'fr')).map((s) => [`s:${s.id}`, `${R.skillLabel(s)} — ${R.skillValue(c, s)}`]),
+      ...R.CHARS.map((x) => [`c:${x.key}`, `${x.name} (${x.key}) — ${R.charValue(c, x.key)}`])];
+    let what = q?.what || (tab === 'magie' && R.magicSkills(c).cast ? `s:${R.magicSkills(c).cast.id}` : opts[0][0]);
+    if (q && !opts.some(([v]) => v === what)) { const s = quickRollSource(c, q)?.sk; if (s) what = `s:${s.id}`; }
+    const save = (f) => {
+      const w = f.what.value; const [t, v] = w.split(':');
+      const sk = t === 's' ? c.skills.find((x) => x.id === v) : null;
+      const auto = sk ? R.skillLabel(sk) : R.CHARS.find((x) => x.key === v)?.name;
+      const o = { id: q?.id || R.uid(), tab, name: f.name.value.trim() || auto || 'Jet', what: w, skill: sk ? R.skillLabel(sk) : '',
+        diff: f.diff.value, mod: num(f.mod.value), note: f.note.value.trim() };
+      if (q) Object.assign(q, o); else list.push(o);
+      commit();
+    };
+    openDialog({
+      title: q ? 'Modifier le jet favori' : 'Nouveau jet favori',
+      body: `${F.text('name', 'Nom du bouton', q?.name || '', 'full', 'placeholder="ex. Charger, Résister à la peur"')}
+        ${F.select('what', 'Compétence ou caractéristique', what, opts, 'full')}
+        <div class="fields">
+          ${F.select('diff', 'Difficulté habituelle', q?.diff ?? '0', R.DIFFICULTIES)}
+          ${F.num('mod', 'Bonus / malus', q?.mod || 0, '', 'placeholder="ex. 10 ou -20"')}
+        </div>
+        ${F.text('note', 'Rappel (facultatif)', q?.note || '', 'full', 'placeholder="ex. +10 si je charge"')}
+        <p class="small muted" style="margin:6px 0 0">Le jet s'ouvre avec cette difficulté et ce bonus déjà réglés ; tu peux encore les changer avant de lancer.${tab === 'combat' ? ' L’Avantage s’ajoute tout seul.' : ''}</p>`,
+      actions: [
+        ...(q ? [{ label: icon('trash'), cls: 'ghost', onClick: () => {
+          setTimeout(() => confirmDialog('Supprimer ce jet ?', `Retirer « ${esc(q.name)} » des jets favoris ?`, 'Supprimer', () => {
+            c.quickRolls = list.filter((x) => x.id !== q.id); commit();
+          }));
+        } }, 'spacer'] : []),
+        cancel,
+        { label: q ? 'Enregistrer' : 'Ajouter', primary: true, onClick: save },
+      ],
+    });
+  },
   talInfo(el) {
     const c = C(); const t = c.talents[+el.dataset.i];
     if (!t) return;
@@ -3004,6 +3097,7 @@ const A = {
       .sort((a, b) => R.skillLabel(a).localeCompare(R.skillLabel(b), 'fr'));
     const pros = R.WEAPON_QUALITIES.filter((q) => q.kind === 'atout');
     const cons = R.WEAPON_QUALITIES.filter((q) => q.kind === 'défaut');
+    const mg = magicEditor(c, w, 'Arme magique');
     openDialog({
       title: i >= 0 ? w.name : 'Arme',
       body: `<div class="fields">${F.text('name', 'Nom', w.name, 'full', 'autofocus')}${F.text('group', 'Groupe', w.group, '', 'placeholder="Base, Escrime, Arc…"')}${F.num('enc', 'Enc', w.enc)}
@@ -3024,9 +3118,9 @@ const A = {
         <div class="flabel" style="margin-top:8px">Défauts</div><div class="q-chips">${cons.map(chip).join('')}</div>
         <div class="q-help">Touche une pastille pour la cocher et voir son effet.</div>
         ${F.text('other', 'Autres atouts / défauts', parsed.other.join(', '), 'full', 'placeholder="séparés par des virgules"')}
-        <p class="small muted" style="margin:0">⚙ = effet appliqué automatiquement par le lanceur de dés. Les autres s'affichent en rappel.</p>`,
+        <p class="small muted" style="margin:0">⚙ = effet appliqué automatiquement par le lanceur de dés. Les autres s'affichent en rappel.</p>${mg.html}`,
       onOpen: (f) => {
-        wireQualityHelp(f, R.WEAPON_QUALITIES);
+        wireQualityHelp(f, R.WEAPON_QUALITIES); mg.wire(f);
         const upd = () => {
           f.querySelector('#newSkill').hidden = f.skillId.value !== '__new';
           const auto = R.weaponSkill(c, { ...w, skillId: null, group: f.group.value, reach: f.reach.value });
@@ -3057,6 +3151,7 @@ const A = {
             name: f.name.value.trim() || 'Arme', group: f.group.value.trim(), enc: num(f.enc.value),
             reach: f.reach.value.trim(), damage: f.damage.value.trim(), qualities: [...sel, ...other].join(', '),
           });
+          mg.save(f);
           if (i < 0) c.weapons.push(w);
           commit();
         } },
@@ -3092,45 +3187,17 @@ const A = {
   editItem(el) {
     const c = C(); const i = +el.dataset.i;
     const it = c.items[i] || { name: '', qty: 1, enc: 0, notes: '' };
-    const skillNames = [...new Set([...c.skills.map((s) => R.skillLabel(s)), ...R.BASIC_SKILLS.map((x) => x[0]), ...R.OTHER_SKILLS.map((x) => x[0])])]
-      .sort((a, b) => a.localeCompare(b, 'fr'));
-    const targetOpts = (val) => {
-      const skills = val && !R.CHARS.some((x) => x.key === val) && !skillNames.includes(val) ? [val, ...skillNames] : skillNames;
-      return `<optgroup label="Caractéristiques">${R.CHARS.map((x) => `<option value="${x.key}" ${x.key === val ? 'selected' : ''}>${x.key} — ${esc(x.name)}</option>`).join('')}</optgroup>
-        <optgroup label="Compétences">${skills.map((n) => `<option value="${esc(n)}" ${n === val ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`;
-    };
-    const effRow = (e = { target: 'Dex', value: 10 }) => `<div class="row eff-row" style="gap:6px;margin:0 0 6px;flex-wrap:nowrap">
-      <input type="number" inputmode="numeric" name="effv" value="${esc(e.value)}" style="width:72px" aria-label="Bonus">
-      <select name="efft" style="flex:1;min-width:0" aria-label="Caractéristique ou compétence">${targetOpts(e.target)}</select>
-      <button type="button" class="icon-btn" data-eff-del aria-label="Retirer l'effet">${icon('trash')}</button></div>`;
-    const effects = it.effects?.length ? it.effects : [];
+    const mg = magicEditor(c, it, 'Objet magique');
     openDialog({
       title: i >= 0 ? it.name || 'Objet' : 'Objet',
-      body: `<div class="fields">${F.text('name', 'Nom', it.name, 'full', 'autofocus')}${F.num('qty', 'Quantité', it.qty ?? 1)}${F.num('enc', 'Enc (unité)', it.enc)}${F.text('notes', 'Notes', it.notes, 'full')}</div>
-        <label class="row" style="margin:12px 0 6px"><input type="checkbox" name="magic" ${it.magic ? 'checked' : ''} style="width:auto"> 🪄 <b>Objet magique</b></label>
-        <div class="magic-box" ${it.magic ? '' : 'hidden'}>
-          <div class="flabel">Effets</div>
-          <div class="eff-list">${effects.map(effRow).join('')}</div>
-          <button type="button" class="btn ghost small" data-eff-add>${icon('plus')} Effet</button>
-          <label class="row" style="margin:10px 0 0"><input type="checkbox" name="active" ${it.magicOff ? '' : 'checked'} style="width:auto"> Actif (porté, en main)</label>
-          <p class="small muted" style="margin:6px 0 0">Le bonus s'ajoute partout : caractéristique (et toutes les compétences qui en dépendent), compétence, tests et lanceur de dés. « Corps à corps » vaut pour toutes ses spécialisations ; une compétence précise (« Corps à corps (Escrime) ») seulement pour elle. Décoche « Actif » quand l'objet est rangé.</p>
-        </div>`,
-      onOpen: (f) => {
-        const box = f.querySelector('.magic-box'); const list = f.querySelector('.eff-list');
-        f.magic.onchange = () => { box.hidden = !f.magic.checked; if (f.magic.checked && !list.children.length) list.insertAdjacentHTML('beforeend', effRow()); };
-        f.querySelector('[data-eff-add]').onclick = () => list.insertAdjacentHTML('beforeend', effRow());
-        list.addEventListener('click', (e) => { const b = e.target.closest('[data-eff-del]'); if (b) b.closest('.eff-row').remove(); });
-      },
+      body: `<div class="fields">${F.text('name', 'Nom', it.name, 'full', 'autofocus')}${F.num('qty', 'Quantité', it.qty ?? 1)}${F.num('enc', 'Enc (unité)', it.enc)}${F.text('notes', 'Notes', it.notes, 'full')}</div>${mg.html}`,
+      onOpen: mg.wire,
       actions: [
         ...(i >= 0 ? [{ label: icon('trash'), cls: 'ghost', onClick: () => { c.items.splice(i, 1); commit(); } }, 'spacer'] : []),
         cancel,
         { label: 'Enregistrer', primary: true, onClick: (f) => {
           Object.assign(it, { name: f.name.value.trim() || 'Objet', qty: num(f.qty.value), enc: num(f.enc.value), notes: f.notes.value.trim() });
-          const effs = [...f.querySelectorAll('.eff-row')].map((r) => ({ target: r.querySelector('[name=efft]').value, value: num(r.querySelector('[name=effv]').value) })).filter((e) => e.target && e.value);
-          if (f.magic.checked) {
-            it.magic = true; it.effects = effs;
-            if (f.active.checked) delete it.magicOff; else it.magicOff = true;
-          } else { delete it.magic; delete it.effects; }
+          mg.save(f);
           if (i < 0) c.items.push(it);
           commit();
         } },
@@ -3138,7 +3205,7 @@ const A = {
     });
   },
   toggleItemMagic(el) {
-    const it = C().items[+el.dataset.i];
+    const it = C()[el.dataset.k || 'items']?.[+el.dataset.i];
     if (!it) return;
     if (it.magicOff) delete it.magicOff; else it.magicOff = true;
     commit();
@@ -3891,7 +3958,7 @@ function wireMagicResult(root, c, spell) {
 }
 
 // ---------- Lanceur de dés ----------
-function openRoll({ title, label, base, combat = false, weapon = null, parryWeapon = null, spell = null, channel = false, magic = null }) {
+function openRoll({ title, label, base, combat = false, weapon = null, parryWeapon = null, spell = null, channel = false, magic = null, diff = '0', mod = 0, note = '' }) {
   const c = C();
   const adv = +c.health.advantage || 0;
   let last = null;
@@ -3901,9 +3968,10 @@ function openRoll({ title, label, base, combat = false, weapon = null, parryWeap
   openDialog({
     title,
     body: `<p class="small muted" style="margin-top:0">${esc(label)} : <b>${base}</b></p>
+      ${note ? `<p class="small" style="margin-top:-4px">${esc(note)}</p>` : ''}
       <div class="fields">
-        ${F.select('diff', 'Difficulté', '0', R.DIFFICULTIES)}
-        ${F.num('mod', 'Autre modificateur', 0)}
+        ${F.select('diff', 'Difficulté', String(diff), R.DIFFICULTIES)}
+        ${F.num('mod', 'Autre modificateur', +mod || 0)}
       </div>
       ${mItems.map((b, k) => `<label class="row small" style="margin:0 0 8px"><input type="checkbox" name="mItem" data-k="${k}" ${b.on ? 'checked' : ''} style="width:auto"> 🪄 ${esc(b.name)} en main : +${b.value}</label>`).join('')}
       ${combat && adv ? `<label class="row small" style="margin:0 0 8px"><input type="checkbox" name="useAdv" checked style="width:auto"> Avantage : +${adv * 10}</label>` : ''}
@@ -4208,6 +4276,43 @@ function applyTemplate(c, tpl) {
   c.career.levels = JSON.parse(JSON.stringify(tpl.levels));
   if (tpl.className) c.className = R.canonClass(tpl.className);
   R.addCareerSkills(c);
+}
+
+// Partie « magique » d'une fenêtre d'objet ou d'arme : case, effets (bonus + caractéristique ou compétence), actif / rangé
+function magicEditor(c, o, label) {
+  const skillNames = [...new Set([...c.skills.map((s) => R.skillLabel(s)), ...R.BASIC_SKILLS.map((x) => x[0]), ...R.OTHER_SKILLS.map((x) => x[0])])]
+    .sort((a, b) => a.localeCompare(b, 'fr'));
+  const targetOpts = (val) => {
+    const skills = val && !R.CHARS.some((x) => x.key === val) && !skillNames.includes(val) ? [val, ...skillNames] : skillNames;
+    return `<optgroup label="Caractéristiques">${R.CHARS.map((x) => `<option value="${x.key}" ${x.key === val ? 'selected' : ''}>${x.key} — ${esc(x.name)}</option>`).join('')}</optgroup>
+      <optgroup label="Compétences">${skills.map((n) => `<option value="${esc(n)}" ${n === val ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`;
+  };
+  const effRow = (e = { target: 'Dex', value: 10 }) => `<div class="row eff-row" style="gap:6px;margin:0 0 6px;flex-wrap:nowrap">
+    <input type="number" inputmode="numeric" name="effv" value="${esc(e.value)}" style="width:72px" aria-label="Bonus">
+    <select name="efft" style="flex:1;min-width:0" aria-label="Caractéristique ou compétence">${targetOpts(e.target)}</select>
+    <button type="button" class="icon-btn" data-eff-del aria-label="Retirer l'effet">${icon('trash')}</button></div>`;
+  return {
+    html: `<label class="row" style="margin:12px 0 6px"><input type="checkbox" name="magic" ${o.magic ? 'checked' : ''} style="width:auto"> 🪄 <b>${label}</b></label>
+      <div class="magic-box" ${o.magic ? '' : 'hidden'}>
+        <div class="flabel">Effets</div>
+        <div class="eff-list">${(o.effects || []).map(effRow).join('')}</div>
+        <button type="button" class="btn ghost small" data-eff-add>${icon('plus')} Effet</button>
+        <label class="row" style="margin:10px 0 0"><input type="checkbox" name="active" ${o.magicOff ? '' : 'checked'} style="width:auto"> Actif (porté, en main)</label>
+        <p class="small muted" style="margin:6px 0 0">Le bonus s'ajoute partout : caractéristique (et toutes les compétences qui en dépendent), compétence, tests et lanceur de dés. « Corps à corps » vaut pour toutes ses spécialisations ; une compétence précise (« Corps à corps (Escrime) ») seulement pour elle. Décoche « Actif » quand c'est rangé.</p>
+      </div>`,
+    wire: (f) => {
+      const box = f.querySelector('.magic-box'); const list = f.querySelector('.eff-list');
+      f.magic.onchange = () => { box.hidden = !f.magic.checked; if (f.magic.checked && !list.children.length) list.insertAdjacentHTML('beforeend', effRow()); };
+      f.querySelector('[data-eff-add]').onclick = () => list.insertAdjacentHTML('beforeend', effRow());
+      list.addEventListener('click', (e) => { const b = e.target.closest('[data-eff-del]'); if (b) b.closest('.eff-row').remove(); });
+    },
+    save: (f) => {
+      if (!f.magic.checked) { delete o.magic; delete o.effects; return; }
+      o.magic = true;
+      o.effects = [...f.querySelectorAll('.eff-row')].map((r) => ({ target: r.querySelector('[name=efft]').value, value: num(r.querySelector('[name=effv]').value) })).filter((e) => e.target && e.value);
+      if (f.active.checked) delete o.magicOff; else o.magicOff = true;
+    },
+  };
 }
 
 function editListItem(list, i, title, fields, defaults) {
