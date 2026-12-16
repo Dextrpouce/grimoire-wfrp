@@ -41,13 +41,8 @@ header.cover { text-align: center; padding-block: 18px 8px; }
 .eyebrow { font-family: var(--title); font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: var(--gold); }
 h1 { font-family: var(--title); font-weight: 800; font-size: clamp(30px, 6vw, 46px); line-height: 1.1; margin: 8px 0 10px; color: var(--blood); text-wrap: balance; }
 .lede { font-size: 20px; color: var(--muted); max-width: 34em; margin: 0 auto; }
-.link-box { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin: 22px auto 0; padding: 12px 14px;
-  background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; max-width: 560px; }
-.link-box code { font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace; font-size: 15px; user-select: all; word-break: break-all; color: var(--ink); }
 button { font: inherit; }
-.copy { font-family: var(--title); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; padding: 8px 14px; border-radius: 8px;
-  border: 1px solid var(--blood); background: var(--blood); color: var(--sheet); cursor: pointer; }
-.copy:focus-visible, a:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+a:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 nav.toc { margin: 34px 0 8px; padding: 16px 18px; border-block: 1px solid var(--rule); }
 nav.toc .eyebrow { display: block; margin-bottom: 8px; }
 nav.toc ol { margin: 0; padding-left: 1.3em; columns: 2; column-gap: 28px; }
@@ -101,10 +96,6 @@ footer { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--rule);
     <div class="eyebrow">Warhammer Fantasy Roleplay · 4e édition</div>
     <h1>Guide du Grimoire WFRP</h1>
     <p class="lede">Ta feuille de personnage sur téléphone et tablette. Elle fait les calculs, lance les dés et marche même sans réseau.</p>
-    <div class="link-box">
-      <code id="appUrl"></code>
-      <button class="copy" id="copyBtn" type="button">Copier le lien</button>
-    </div>
   </header>
 
   <nav class="toc" aria-label="Sommaire">
@@ -134,7 +125,7 @@ footer { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--rule);
     <dt>Profil</dt><dd>CT 52, F 42, E 40, 15 Blessures, 160 XP à dépenser</dd>
     <dt>Armes</dt><dd>Arc long de bonne qualité, fronde, épée courte, dague</dd>
   </div>
-  <p>Les captures de ce guide viennent de sa fiche, telle qu'elle s'affiche sur un téléphone. Ta fiche peut avoir quelques boutons de plus : l'appli continue d'évoluer.</p>
+  <p>Les captures de ce guide viennent de sa fiche, telle qu'elle s'affiche sur un téléphone. L'appli continue d'évoluer : ta fiche peut avoir quelques boutons de plus.</p>
 
   <section id="tablette" class="tablet-wrap">
     <h3>Et sur une tablette à l'horizontale</h3>
@@ -153,7 +144,7 @@ footer { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--rule);
     <h2>1. Installer l'appli</h2>
     <p>Ce n'est pas une appli du Play Store : elle s'installe depuis le navigateur en quelques secondes.</p>
     <ol class="steps">
-      <li>Sur ton téléphone ou ta tablette Android, ouvre le lien ci-dessus dans <b>Chrome</b>.</li>
+      <li>Sur ton téléphone ou ta tablette Android, ouvre l'adresse de l'appli dans <b>Chrome</b> (celle que ton MJ ou un autre joueur t'a donnée).</li>
       <li>Touche le menu <span class="k">⋮</span> de Chrome, puis <span class="k">Installer l'application</span> (ou « Ajouter à l'écran d'accueil »). Sur iPhone ou iPad, dans Safari : bouton Partager, puis « Sur l'écran d'accueil ».</li>
       <li>L'icône du Grimoire apparaît sur ton écran d'accueil. L'appli s'ouvre ensuite en plein écran, comme une appli normale.</li>
     </ol>
@@ -202,7 +193,7 @@ footer { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--rule);
         <p>Dans le <b>Carnet</b>, l'identité (nom, race, carrière, âge…), la Motivation, le Destin et la Résilience ne se modifient qu'en mode libre ; un 🔒 l'indique. Pour <b>brûler un point de Destin</b> ou de Résilience, passe en mode libre. Les ambitions, le groupe, la psychologie et les mutations restent toujours modifiables.</p>
       </div>
       <figure>
-        <img src="img/modes.webp" width="600" height="776" alt="Fenêtre Mode de la fiche : Normal (actuel), Progression et Libre, chacun avec sa description" loading="lazy">
+        <img src="img/modes.webp" width="562" height="795" alt="Fenêtre Mode de la fiche : Normal (actuel), Progression et Libre, chacun avec sa description" loading="lazy">
         <figcaption>Le choix du mode : Normal, Progression ou Libre.</figcaption>
       </figure>
     </div>
@@ -250,7 +241,7 @@ footer { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--rule);
         </ul>
       </div>
       <figure>
-        <img src="img/fiche.webp" width="600" height="1092" alt="Onglet Fiche : caractéristiques (CC 26, CT 52, F 42, E 40…) et début de la liste des compétences" loading="lazy">
+        <img src="img/fiche.webp" width="600" height="1091" alt="Onglet Fiche : caractéristiques (CC 26, CT 52, F 42, E 40…) et début de la liste des compétences" loading="lazy">
         <figcaption>La Fiche de Dieter : CT 52 avec son ★ de talent, puis ses compétences.</figcaption>
       </figure>
     </div>
@@ -264,7 +255,7 @@ footer { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--rule);
         <p>Elle reste visible quand tu fais défiler l'écran : <b>Blessures</b>, <b>Avantage</b> et <b>Chance</b>, chacun avec ses boutons <span class="k">−</span> et <span class="k">+</span>, puis <b>Esquive</b>, <b>Parade</b> et <b>Initiative</b>, à toucher pour lancer.</p>
         <h3>Les cartes d'attaque</h3>
         <ul>
-          <li>Chaque arme a sa carte. Le grand chiffre est la <b>valeur à réussir</b>, bonus compris : l'arc long de Dieter affiche <b style="color:var(--green)">72</b>, soit Projectiles (Arc) 62 et +10 de l'atout Précise. Chaque point d'Avantage ajoute +10.</li>
+          <li>Chaque arme a sa carte, avec un interrupteur pour dire si tu l'as <b>en main</b>. Le grand chiffre est la <b>valeur à réussir</b>, bonus compris : l'arc long de Dieter affiche <b style="color:var(--green)">72</b>, soit Projectiles (Arc) 62 et +10 de l'atout Précise, et 9 dégâts dont +1 de son talent Tir précis. Chaque point d'Avantage ajoute +10.</li>
           <li>Les dégâts sont déjà calculés avec ton Bonus de Force et tes talents (Tir précis, Coups puissants).</li>
           <li>Les pastilles <b style="color:var(--green)">vertes</b> sont les atouts de l'arme, les <b style="color:var(--blood)">rouges</b> ses défauts, les dorées <b style="color:var(--gold)">★</b> tes talents utiles avec cette arme. <b>Touche une pastille</b> pour lire son effet. Ceux marqués ⚙ sont appliqués tout seuls aux jets.</li>
         </ul>
@@ -274,10 +265,12 @@ footer { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--rule);
           <li>Au début du combat, touche <span class="k">Initiative</span> : l'appli lance ton Initiative + 1d10, avec le bonus de Réflexes de Combat. Le score reste affiché jusqu'à la fin du combat.</li>
         </ul>
         <h3>Jets favoris</h3>
-        <p>Les tests que tu fais souvent (« Charger », « Résister à la peur », « Fouiller »…) : <span class="k">+ Jet favori</span>, puis un nom, la compétence ou la caractéristique, la difficulté et le bonus ou malus habituels. Chaque jet devient un bouton qui montre la valeur à atteindre et ouvre le lanceur déjà réglé. Le crayon sert à le modifier ou le supprimer. La carte existe aussi dans l'onglet Magie.</p>
+        <p>Les tests que tu fais souvent (« Repérer une embuscade », « Pister une proie », « Résister à la peur »…) : <span class="k">+ Jet favori</span>, puis un nom, la compétence ou la caractéristique, la difficulté et le bonus ou malus habituels. Chaque jet devient un bouton qui montre la valeur à atteindre et ouvre le lanceur déjà réglé. <span class="k">Modifier</span> sert à le changer ou le supprimer. La carte existe aussi dans l'onglet Magie.</p>
+        <figure style="width:300px"><img src="img/favoris.webp" width="600" height="326" alt="Carte Jets favoris : Repérer une embuscade 36, Pister une proie 64, boutons Jet favori et Modifier" loading="lazy" style="border-radius:16px">
+          <figcaption>Deux jets favoris de Dieter : Perception en Difficile, Survie en extérieur en Moyenne.</figcaption></figure>
       </div>
       <figure>
-        <img src="img/combat.webp" width="600" height="1369" alt="Onglet Combat : barre Blessures 15/15, Avantage 0, Chance 5/5, puis les cartes d'attaque Dague 33, Épée courte 33, Fronde 57, Arc long 72" loading="lazy">
+        <img src="img/combat.webp" width="600" height="1571" alt="Onglet Combat : barre Blessures 15/15, Avantage 0, Chance 5/5, Esquive 36, Parade 36, Initiative 39, puis les cartes d'attaque Dague 36, Épée courte 36, Fronde 57, Arc long 72" loading="lazy">
         <figcaption>Les attaques de Dieter : l'arc long à 72 grâce à Précise.</figcaption>
       </figure>
     </div>
@@ -291,7 +284,7 @@ footer { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--rule);
           <li>Le résultat donne la réussite ou l'échec, les <b>DR</b>, un critique ou une maladresse sur un double, la <b>localisation</b> touchée et les <b>dégâts</b>.</li>
           <li>Après un échec : <span class="k">Relancer (1 Chance)</span>. Après une réussite : <span class="k">+1 Avantage</span>.</li>
         </ol>
-        <p>Sur la capture, Dieter tire à l'arc et fait <b>34</b> pour une cible de 72 : réussite avec 4 DR. Les chiffres inversés (43) donnent le bras droit, et les dégâts valent 12, avant l'Endurance et l'armure de la cible.</p>
+        <p>Sur la capture, Dieter tire à l'arc et fait <b>34</b> pour une cible de 72 : réussite avec 4 DR. Le détail de la cible est affiché à côté du total. Les chiffres inversés (43) donnent le bras droit, et les dégâts valent 13 (9 + 4 DR), avant l'Endurance et l'armure de la cible.</p>
         <p><span class="k">Autre test</span> lance n'importe quelle compétence ou caractéristique ; <span class="k">Autres dés</span> lance une formule libre (1d6+1, 2d10…), par exemple une potion de soins.</p>
         <h3>Encaisser un coup</h3>
         <p>Bouton <span class="k">Encaisser un coup</span> dans la carte Blessures : entre les dégâts reçus et la localisation, l'appli retire ton Bonus d'Endurance et tes points d'armure.</p>
@@ -301,8 +294,8 @@ footer { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--rule);
         <p>Tes PA s'affichent autour d'une illustration de ta carrière : un chasseur pour Dieter, un mage pour le Sorcier…</p>
       </div>
       <figure>
-        <img src="img/jet.webp" width="600" height="1038" alt="Lanceur de dés pour l'arc long : cible 72 avec Précise +10, jet de 34, réussite +4 DR, touché au bras droit, 12 dégâts" loading="lazy">
-        <figcaption>Un tir à l'arc : 34 sur 72, 4 DR, bras droit, 12 dégâts.</figcaption>
+        <img src="img/jet.webp" width="562" height="1096" alt="Lanceur de dés pour l'arc long : cible 72 (52 CT, +10 avances, +10 Précise), jet de 34, réussite +4 DR, touché au bras droit, 13 dégâts" loading="lazy">
+        <figcaption>Un tir à l'arc : 34 sur 72, 4 DR, bras droit, 13 dégâts.</figcaption>
       </figure>
     </div>
     <div class="tip"><b class="lbl">Deux traductions</b>Il existe deux traductions françaises de WFRP 4e, avec des noms parfois différents. Atouts d'armes : <b>Précise</b> donne +10 à l'attaque, <b>Défensive</b> +10 à la parade ; les autres (Perforante, Impact, Lente…) s'affichent en rappel. Pour les talents, les deux noms sont reconnus : Perspicace ou Minutieux, Tireur de précision ou Bon Tireur, Destinée ou Condamné…</div>
@@ -322,7 +315,7 @@ footer { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--rule);
         </ul>
       </div>
       <figure>
-        <img src="img/sac.webp" width="600" height="1307" alt="Onglet Sac : encombrement 7/8, quatre armes, armure en cuir et possessions" loading="lazy">
+        <img src="img/sac.webp" width="600" height="1730" alt="Onglet Sac : encombrement 7/8, quatre armes avec leurs dégâts (dont +1 Tir précis), trois pièces d'armure en cuir portées" loading="lazy">
         <figcaption>Le Sac de Dieter : encombrement 7/8, armes et armure de cuir.</figcaption>
       </figure>
     </div>
@@ -342,16 +335,16 @@ footer { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--rule);
         <h3>Le Conseiller XP</h3>
         <p>En <b>mode progression</b>, l'onglet Progrès affiche le Conseiller XP sous la carte Expérience. Il ne dépense rien tout seul : il te dit quoi acheter, et pourquoi.</p>
         <ul>
-          <li><b>Notre conseil</b> résume en une phrase le mieux à faire avec ton XP. Pour Dieter : il lui faut 300 XP pour terminer son échelon ; en attendant, Projectiles (Arc) pour 20 XP.</li>
-          <li><b>1. Terminer l'échelon</b> montre ce qui manque (caractéristiques, compétences, talent), le coût total et les achats <b>les moins chers</b> pour y arriver, avec le calcul (« 4 × 30 »). Chaque bouton achète toutes les augmentations de sa ligne ; <span class="k">Acheter les 4</span> fait tout d'un coup, après confirmation.</li>
+          <li><b>Notre conseil</b> résume en une phrase le mieux à faire avec ton XP. Pour Dieter : terminer son échelon pour 135 XP, il lui en restera 25.</li>
+          <li><b>1. Terminer l'échelon</b> montre ce qui manque (caractéristiques, compétences, talent), le coût total et les achats <b>les moins chers</b> pour y arriver, avec le calcul (« 3 × 15 »). Chaque bouton achète toutes les augmentations de sa ligne ; <span class="k">Acheter les 3</span> fait tout d'un coup, après confirmation.</li>
           <li><b>2. Meilleurs rapports</b> classe les achats qui rapportent le plus pour leur prix : Robuste (ton Bonus d'Endurance en Blessures), un talent à +5, un seuil de bonus tout proche, une compétence d'arme moins chère que sa caractéristique, les compétences encore à 10 XP, la dernière augmentation avant que le prix monte.</li>
           <li><b>À savoir</b> rappelle qu'une caractéristique hors carrière coûte le double : mieux vaut monter ses compétences.</li>
         </ul>
         <div class="tip"><b class="lbl">Changer d'avis</b>Chaque augmentation achetée par le conseiller a sa propre ligne dans l'historique : le bouton ↶ les annule une par une et te rend l'XP.</div>
       </div>
       <figure>
-        <img src="img/conseiller.jpg" width="390" height="1219" alt="Conseiller XP : il manque 140 XP pour finir l'échelon (Dextérité, Intuition, Résistance, Survie en extérieur, 300 XP), en attendant Projectiles (Arc) pour 20 XP" loading="lazy">
-        <figcaption>Le Conseiller XP de Dieter : 300 XP pour finir son échelon, Projectiles (Arc) en attendant.</figcaption>
+        <img src="img/conseiller.webp" width="600" height="1714" alt="Conseiller XP : terminer l'échelon pour 135 XP (Calme, Résistance, Survie en extérieur, 45 XP chacune), puis Projectiles (Arc) pour 20 XP et deux rappels sur les caractéristiques hors carrière" loading="lazy">
+        <figcaption>Le Conseiller XP de Dieter : 135 XP pour finir son échelon.</figcaption>
       </figure>
     </div>
     <h3>Choisir un nouveau talent</h3>
@@ -360,20 +353,20 @@ footer { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--rule);
       <li>Le ◆ marque les talents de l'échelon actuel : il faut en prendre un pour le terminer.</li>
       <li>Un talent « au choix » demande sa précision : Bon marcheur (Forêts), Sens aiguisé (Vue)…</li>
       <li>Sous chaque talent, deux lignes disent ce qu'il fait.</li>
-      <li>Le champ du bas sert pour un talent hors carrière, au coût doublé.</li>
+      <li>Le champ du bas sert pour un talent hors carrière, au coût doublé, avec l'accord du MJ.</li>
     </ul>
-    <p>La carte <b>Carrière</b> de l'onglet Progrès indique ce qu'il te manque pour terminer ton échelon, liste ses talents avec ce qu'ils font (touche un talent pour lire toute sa description) et, en mode progression, un bouton d'achat, et propose l'échelon suivant quand tu y as droit. Au nouvel échelon, ses compétences s'ajoutent à ta fiche.</p>
+    <p>La carte <b>Carrière</b> de l'onglet Progrès indique ce qu'il te manque pour terminer ton échelon, liste ses talents, ceux de l'échelon et ceux des échelons précédents (touche ⓘ pour lire la description d'un talent) et, en mode progression, un bouton d'achat, et propose l'échelon suivant quand tu y as droit. Au nouvel échelon, ses compétences s'ajoutent à ta fiche.</p>
     <div class="pair">
       <figure>
-        <img src="img/progres.jpg" width="390" height="948" alt="Carte Carrière en mode progression : Chasseur échelon 2, ce qu'il manque pour le terminer, puis les talents de l'échelon et leur bouton d'achat" loading="lazy">
+        <img src="img/progres.webp" width="600" height="1802" alt="Carte Carrière en mode progression : Chasseur échelon 2, ce qu'il manque pour le terminer, les talents de l'échelon et des échelons précédents avec leur coût (200 ou 300 XP)" loading="lazy">
         <figcaption>Progrès : l'échelon à terminer, ses talents et ce qu'ils font.</figcaption>
       </figure>
       <figure>
-        <img src="img/talents.jpg" width="370" height="824" alt="Fenêtre Acheter un talent : talents de l'échelon 2 du Chasseur avec leur effet et leur coût" loading="lazy">
+        <img src="img/talents.webp" width="562" height="1286" alt="Fenêtre Acheter un talent : talents de l'échelon 2 puis de l'échelon 1 avec leur coût, 160 XP disponibles" loading="lazy">
         <figcaption>Acheter un talent : la liste de la carrière, échelon par échelon.</figcaption>
       </figure>
       <figure>
-        <img src="img/xp.webp" width="600" height="969" alt="Fiche en mode progression : un bouton de coût sous chaque caractéristique, doré pour celles de la carrière" loading="lazy">
+        <img src="img/xp.webp" width="600" height="1014" alt="Fiche en mode progression : un bouton de coût sous chaque caractéristique, doré pour celles de la carrière" loading="lazy">
         <figcaption>Le mode progression : un bouton de coût sous chaque valeur.</figcaption>
       </figure>
     </div>
@@ -401,6 +394,15 @@ footer { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--rule);
       <li>Les effets chiffrés sont repris du texte du sort : dégâts d'un projectile magique, soin à appliquer sur toi, PA ajoutés à l'armure tant que le sort est <b>actif</b> (compte à rebours en rounds).</li>
       <li><span class="k">Prier</span> apparaît pour les bénédictions et les miracles, et utilise ta Prière.</li>
     </ul>
+    <div class="with-shot">
+      <div>
+        <p>Sur la capture, les sorts d'un Haut Elfe sorcier : en haut, le compte des sorts appris et le plafond ; chaque carte montre le NI dans la pastille, la portée calculée (« FM mètres (= 55) ») et les dégâts déjà chiffrés (« Dégâts 8 + DR »).</p>
+      </div>
+      <figure>
+        <img src="img/magie.webp" width="600" height="1042" alt="Carte Sorts et prières : compteur des sorts appris, puis Mur de feu (NI 6) et Explosion (NI 4, dégâts 8 + DR) avec leur bouton Lancer" loading="lazy">
+        <figcaption>Les sorts d'un sorcier : NI, portée calculée et dégâts.</figcaption>
+      </figure>
+    </div>
     <h3>Le grimoire</h3>
     <p>Un sort peut être <b>appris</b> ou seulement <b>dans le grimoire</b> (noté, pas encore appris). Un sort du grimoire se lance quand même en lisant le grimoire, avec un <b>NI doublé</b>. En mode progression, <span class="k">Apprendre</span> débite l'XP ; un avertissement apparaît s'il manque un talent ou si le sort est hors de ton domaine.</p>
     <p>Pour ajouter un sort : <span class="k">+ Sort / prière</span>, ou <span class="k">Parcourir la bibliothèque</span> pour choisir parmi les sorts partagés.</p>
@@ -488,7 +490,7 @@ footer { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--rule);
   <section id="questions">
     <h2>15. Questions fréquentes</h2>
     <h3>J'ai une erreur 404 en ouvrant le lien</h3>
-    <p>L'adresse est sensible aux majuscules. Le plus simple : copie le lien en haut de ce guide.</p>
+    <p>L'adresse est sensible aux majuscules : recopie-la exactement, ou demande le lien à un autre joueur.</p>
     <h3>Je ne peux plus modifier une caractéristique ou un talent</h3>
     <p>C'est le mode normal, qui protège ta fiche pendant le jeu. Pour dépenser de l'XP, passe en mode progression ; pour corriger une erreur, en mode libre (bouton du mode en haut de l'écran).</p>
     <h3>Comment garder une copie de sécurité ?</h3>
@@ -503,21 +505,10 @@ footer { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--rule);
 </div>
 
 <script>
-  // Lien de l'appli : l'adresse où ce guide est servi, sans « aide/ »
   const appUrl = new URL('../', location.href).href;
-  document.getElementById('appUrl').textContent = appUrl;
   // Ouvert depuis l'appli : le retour revient à l'écran quitté (onglet, défilement)
   document.getElementById('backLink').addEventListener('click', (e) => {
     if (history.length > 1 && document.referrer && new URL(document.referrer).href.startsWith(appUrl)) { e.preventDefault(); history.back(); }
-  });
-  document.getElementById('copyBtn').addEventListener('click', async (e) => {
-    try { await navigator.clipboard.writeText(appUrl); e.target.textContent = 'Lien copié'; }
-    catch {
-      const r = document.createRange(); r.selectNodeContents(document.getElementById('appUrl'));
-      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
-      e.target.textContent = 'Lien sélectionné';
-    }
-    setTimeout(() => { e.target.textContent = 'Copier le lien'; }, 2000);
   });
 </script>
 </body>

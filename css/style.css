@@ -964,3 +964,11 @@ textarea.pz-text { flex: 1; resize: none; }
 .quick-chip svg { width: 14px; height: 14px; color: var(--ink-soft); }
 .quick-card .add-row { margin-top: 8px; }
 .atk-val.malus { color: var(--blood); }
+
+/* Téléphone : barre du haut plus serrée (aide, nuage, menu) pour laisser de la place au nom */
+@media (max-width: 440px) {
+  .topbar { gap: 4px; padding-left: 8px; padding-right: 6px; }
+  .topbar .icon-btn { width: 34px; }
+  .topbar .lvl-toggle { padding: 8px 10px; }
+  .who { gap: 8px; }
+}
