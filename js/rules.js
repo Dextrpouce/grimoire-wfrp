@@ -145,14 +145,23 @@ export function talentCharBonus(c, key) {
   return { value, names };
 }
 
-// Objets et armes magiques du Sac : o.magic + o.effects = [{ target: 'Dex' | 'Corps à corps (Escrime)', value: 10 }].
+// Effets des objets et armes du Sac (magiques ou non) : o.effects = [{ target: 'Dex' | 'Corps à corps (Escrime)', value: 10 }].
 // Comptés partout (caractéristiques, compétences, tests) tant que l'objet est actif (pas de it.magicOff).
+// Une arme : ses effets de combat (CC, CT, Corps à corps, Projectiles) ne valent que pour ses propres jets (weaponSkill) ;
+// ses autres effets (Focalisation, Dex…) comptent partout tant qu'elle est en main.
 const isCharKey = (k) => CHARS.some((x) => x.key === k);
+export const isCombatTarget = (t) => t === 'CC' || t === 'CT' || /^(corps a corps|projectiles)\b/.test(norm(t));
 export function activeItemEffects(c) {
   const out = [];
-  for (const it of [...(c.items || []), ...(c.weapons || [])]) {
-    if (!it.magic || it.magicOff || !(+(it.qty ?? 1) > 0)) continue;
-    for (const e of it.effects || []) if (e.target && +e.value) out.push({ target: e.target, value: +e.value, name: it.name || 'Objet' });
+  const list = [...(c.items || []).map((o) => [o, false]), ...(c.weapons || []).map((o) => [o, true])];
+  for (const [it, weapon] of list) {
+    if (it.magicOff || !(+(it.qty ?? 1) > 0)) continue;
+    for (const e of it.effects || []) if (e.target && +e.value && !(weapon && isCombatTarget(e.target))) out.push({ target: e.target, value: +e.value, name: it.name || 'Objet' });
+  }
+  // Armure : ses effets comptent partout tant qu'elle est portée
+  for (const a of c.armour || []) {
+    if (!a.equipped) continue;
+    for (const e of a.effects || []) if (e.target && +e.value) out.push({ target: e.target, value: +e.value, name: a.name || 'Armure' });
   }
   return out;
 }
@@ -165,8 +174,22 @@ export function itemSkillBonus(c, s) {
   const full = norm(skillLabel(s)); const name = norm(s.name); const root = full.replace(/\s*\(.*\)$/, '');
   return sumEffects(activeItemEffects(c).filter((e) => !isCharKey(e.target) && [full, name, root].includes(norm(e.target))));
 }
+// Magique : objet coché « Objet magique », arme avec l'atout « Magique »
+export const isMagic = (o) => !!o?.magic || parseQualities(o?.qualities).known.some((k) => k.q.name === 'Magique');
+// « +10 Focalisation », « +20 en Escalade », « −10 Dex » → effet { target, value } ; null si la cible est inconnue
+export function effectFromText(c, text) {
+  const m = String(text || '').trim().match(/^([+\-−]\s*\d+)\s*(?:en |a |à |au |aux |de )?(.+)$/i);
+  if (!m) return null;
+  const value = +m[1].replace(/[\s−]/g, (x) => (x === '−' ? '-' : ''));
+  const t = norm(m[2]).replace(/^incantation$/, 'langue (magick)').replace(/^langue\s*\(?\s*magick\s*\)?$/, 'langue (magick)');
+  const ch = CHARS.find((x) => norm(x.key) === t || norm(x.name) === t);
+  if (ch) return { target: ch.key, value };
+  const names = [...(c.skills || []).map((s) => skillLabel(s)), ...BASIC_SKILLS.map((x) => x[0]), ...OTHER_SKILLS.map((x) => x[0]), 'Langue (Magick)'];
+  const sk = names.find((n) => norm(n) === t);
+  return sk ? { target: sk, value } : null;
+}
 // Texte court d'un effet : « +10 Dex », « +20 Corps à corps (Escrime) »
-export const effectLabel = (e) => `${+e.value > 0 ? '+' : ''}${+e.value || 0} ${e.target}`;
+export const effectLabel = (e) => `${+e.value > 0 ? '+' : +e.value < 0 ? '−' : ''}${Math.abs(+e.value || 0)} ${e.target}`;
 
 export function charValue(c, key) {
   const ch = c.chars[key];
@@ -418,7 +441,7 @@ export function magicItemBonuses(c) {
     const m = norm(text(o)).match(MAGIC_BONUS_RE);
     if (m) out.push({ kind, i, name: o.name || 'Objet', value: +m[1], skill: m[2] === 'focalisation' ? 'channel' : 'cast', on: !o.magicOff });
   });
-  const hasFx = (o) => o.magic && (o.effects || []).length;
+  const hasFx = (o) => (o.effects || []).length;
   scan(c.weapons, 'weapons', (w) => (hasFx(w) ? '' : `${w.name} ${w.qualities || ''}`));
   // un objet ou une arme magique avec des effets saisis les compte déjà partout : on ne relit pas son texte
   scan(c.items, 'items', (it) => (hasFx(it) ? '' : `${it.name} ${it.notes || ''}`));
@@ -475,7 +498,7 @@ export function isRangedWeapon(w) {
 
 // Compétence utilisée par une arme : celle choisie dans la fenêtre d'arme (w.skillId),
 // sinon devinée d'après le groupe : Corps à corps (Groupe) ou Projectiles (Groupe)
-export function weaponSkill(c, w) {
+function weaponSkillBase(c, w) {
   const chosen = w.skillId && c.skills.find((s) => s.id === w.skillId);
   if (chosen) {
     return {
@@ -496,6 +519,20 @@ export function weaponSkill(c, w) {
   // Sans la compétence : on teste la caractéristique seule
   const key = ranged ? 'CT' : 'CC';
   return { ranged, skill: null, value: charValue(c, key), label: `${key} · sans ${ranged ? 'Projectiles' : 'Corps à corps'}${w.group ? ` (${w.group})` : ''}`, trained: false };
+}
+// Bonus de l'arme elle-même à ses jets : ses effets sur CC / CT ou sur sa compétence (« Corps à corps », « Corps à corps (Escrime) »)
+export function weaponOwnBonus(c, w, ws = weaponSkillBase(c, w)) {
+  const key = ws.ranged ? 'CT' : 'CC';
+  const root = ws.ranged ? 'projectiles' : 'corps a corps';
+  const forms = ws.skill ? [norm(skillLabel(ws.skill)), norm(ws.skill.name), norm(skillLabel(ws.skill)).replace(/\s*\(.*\)$/, '')] : [root];
+  const list = (w.effects || []).filter((e) => +e.value && (e.target === key || (isCombatTarget(e.target) && !isCharKey(e.target) && forms.includes(norm(e.target)))));
+  return { value: list.reduce((t, e) => t + +e.value, 0), names: list.map((e) => effectLabel(e)) };
+}
+// Compétence utilisée par une arme, avec le bonus de l'arme elle-même (value) ; base = sans ce bonus
+export function weaponSkill(c, w) {
+  const ws = weaponSkillBase(c, w);
+  const own = weaponOwnBonus(c, w, ws);
+  return { ...ws, base: ws.value, own, value: ws.value + own.value };
 }
 
 // Atouts et défauts d'armes courants. « auto » = effet appliqué par le lanceur de dés ;
@@ -546,10 +583,17 @@ export function parseQualities(text, list = WEAPON_QUALITIES) {
   }
   return { known, other };
 }
-// Bouclier porté : l'arme qui a l'atout « Bouclier » avec le plus haut niveau → { rating, name } ou null
+// Arme en main (onglet Combat) : w.magicOff = pas en main ; par défaut, en main
+export const inHand = (w) => !w?.magicOff;
+// Arme qui pare : la meilleure arme de corps à corps en main (Défensive +10 comprise) ; null = mains nues
+export function parryWeapon(c) {
+  return (c.weapons || []).filter((w) => inHand(w) && !weaponSkill(c, w).ranged)
+    .sort((a, b) => (weaponSkill(c, b).value + parryBonus(b)) - (weaponSkill(c, a).value + parryBonus(a)))[0] || null;
+}
+// Bouclier en main : l'arme en main qui a l'atout « Bouclier » avec le plus haut niveau → { rating, name } ou null
 export function shield(c) {
   let best = null;
-  for (const w of c.weapons || []) {
+  for (const w of (c.weapons || []).filter(inHand)) {
     const k = parseQualities(w.qualities).known.find((x) => x.q.name === 'Bouclier');
     if (k && (!best || (k.rating || 1) > best.rating)) best = { rating: k.rating || 1, name: w.name };
   }

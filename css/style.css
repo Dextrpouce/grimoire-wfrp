@@ -395,6 +395,22 @@ label.chip:has(input:checked) { background: var(--blood); color: #fbe9d3; border
 }
 .attack:active { transform: scale(.99); background: rgba(201, 154, 62, .25); }
 .atk-main { min-width: 0; }
+.equip-toggle.sm { width: 34px; height: 20px; }
+.atk-head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: -6px; }
+.atk-tags { grid-column: 1 / -1; margin-top: -6px; }
+.atk-tags .q-tags { margin-top: 0; }
+.q-tag.note { white-space: normal; }
+/* Arme pas en main : carte réduite, ouvrable comme un tiroir */
+.attack.mini { padding: 6px 10px; opacity: .8; }
+.attack.mini .atk-head { margin-bottom: 0; }
+.attack.mini .li-title { font-size: 15px; }
+.attack.opened { opacity: .9; }
+.atk-right { display: flex; align-items: center; gap: 10px; }
+.mini-info { font-family: var(--font-title); font-weight: 700; font-size: 15px; color: var(--ink-soft); }
+.mini-info .dmg { color: var(--blood); }
+.drawer-btn { width: 22px; color: var(--ink-soft); font-size: 14px; padding: 0; margin-right: 4px; }
+.equip-toggle.sm::after { top: 2px; left: 2px; width: 16px; height: 16px; }
+.equip-toggle.sm.on::after { left: 16px; }
 .atk-num { display: flex; flex-direction: column; align-items: center; min-width: 48px; }
 .atk-val { font-family: var(--font-title); font-weight: 900; font-size: 22px; line-height: 1; }
 .atk-val.dmg { color: var(--blood); }
