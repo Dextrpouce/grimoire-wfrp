@@ -112,7 +112,11 @@ export function advanceCost(type, current, inCareer = true) {
 }
 
 // Règles de la table (par défaut) ou du livre (« book ») : coût des talents et magie
-export const houseRules = (c) => c?.houseRules !== 'book';
+// Choix du groupe (ou de l'appareil sans groupe), donné par l'appli à chaque affichage ;
+// null : pas encore de choix, on garde celui noté sur la fiche (anciennes fiches)
+let tableRules = null;
+export const setTableRules = (v) => { tableRules = v ?? null; };
+export const houseRules = (c) => (tableRules ?? c?.houseRules) !== 'book';
 // Coût du prochain niveau d'un talent. Livre : 100 XP × niveau visé (100, 200, 300…).
 // Table : 200 XP + 100 XP par niveau déjà pris (200, 300, 400…). Hors carrière : doublé.
 export function talentCost(timesTaken, inCareer = true, c = null) {

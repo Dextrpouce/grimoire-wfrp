@@ -122,7 +122,7 @@ const who = () => { const u = user(); if (!u) throw Object.assign(new Error('Non
 export async function createGroup(id, name, state) {
   const u = who();
   await fb.setDoc(groupDoc(id), {
-    name, members: [u.uid], memberNames: { [u.uid]: u.displayName || u.email || 'Joueur' },
+    name, owner: u.uid, members: [u.uid], memberNames: { [u.uid]: u.displayName || u.email || 'Joueur' },
     json: JSON.stringify(state), updatedAt: Date.now(), createdAt: Date.now(),
   });
 }
@@ -175,7 +175,7 @@ export function watchGroup(id, onData, onError) {
   return fb.onSnapshot(groupDoc(id), (snap) => {
     if (!snap.exists()) { onError?.(new Error('Groupe introuvable')); return; }
     const d = snap.data();
-    onData({ id, name: d.name, members: d.memberNames || {}, state: JSON.parse(d.json || '{}'), updatedAt: d.updatedAt || 0 });
+    onData({ id, name: d.name, owner: d.owner || null, memberIds: d.members || [], members: d.memberNames || {}, state: JSON.parse(d.json || '{}'), updatedAt: d.updatedAt || 0 });
   }, (e) => onError?.(e));
 }
 

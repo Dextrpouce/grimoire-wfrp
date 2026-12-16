@@ -26,6 +26,16 @@ const save = () => {
 export const EMPTY = () => ({ money: { co: 0, pa: 0, sc: 0 }, debts: [], items: [], sale: [], quest: [], staff: [], log: [], journal: [], npcs: [], lieux: [], map: null });
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
+// Administrateur du groupe : son créateur (champ owner, groupes créés depuis la v93) ;
+// groupes plus anciens : Samuel Rossier s'il en fait partie, sinon le premier membre (le créateur, sauf s'il est parti)
+const isSamuel = (name) => { const t = String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); return t.includes('samuel') && t.includes('rossier'); };
+export function adminOf(g) {
+  if (!g) return null;
+  if (g.owner) return g.owner;
+  const ids = g.memberIds?.length ? g.memberIds : Object.keys(g.members || {});
+  return ids.find((id) => isSamuel(g.members?.[id])) || ids[0] || null;
+}
+
 // ---------- Argent ----------
 const n = (v) => (v === '' || v == null || isNaN(+v) ? 0 : +v);
 export const toSC = (m) => n(m?.co) * 240 + n(m?.pa) * 12 + n(m?.sc);
@@ -72,6 +82,10 @@ export function applyOp(s, op) {
       s.sale = s.sale.filter((y) => y.id !== op.id); s.money = addMoney(s.money, op.m);
       return `${x.name} vendu ${fmtMoney(op.m)}`;
     }
+    // Règles de la table ou du livre, pour tous les personnages du groupe (choisies par l'administrateur)
+    case 'rules':
+      s.rules = op.v === 'book' ? 'book' : '';
+      return `Règles choisies pour le groupe : ${op.v === 'book' ? 'règles du livre' : 'règles de la table'}`;
     case 'staffPay': {
       const x = find('staff', op.id);
       if (toSC(x.cost) > toSC(s.money)) fail('Pas assez dans la caisse');
@@ -115,6 +129,9 @@ export const group = {
   get current() { return cur; },
   get state() { return viewState(); },
   get pending() { return queue.length; },
+  get admin() { return adminOf(cur); },
+  get adminName() { return cur?.members?.[adminOf(cur)] || ''; },
+  get isAdmin() { const u = cloud.user(); return !!u && !!cur && u.uid === adminOf(cur); },
   get error() { return error || (!navigator.onLine ? 'Hors ligne' : !cloud.user() ? 'Connexion au nuage en attente' : ''); },
   get online() { return !!cloud.user() && navigator.onLine; },
   onChange(fn) { listeners.add(fn); },

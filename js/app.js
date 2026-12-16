@@ -364,6 +364,7 @@ function renderWelcome() {
 function render() {
   const c = C();
   if (!c) { renderWelcome(); return; }
+  syncTableRules();
   if (ui.tab === 'magie' && !R.isCaster(c)) ui.tab = 'carnet';
   const y = window.scrollY;
   $app.innerHTML = `<div class="shell ${ui.levelUp ? 'lvl' : ''} ${isFree() ? 'free' : ''}">
@@ -982,7 +983,7 @@ function viewProg(c) {
           <tr class="muted"><th style="text-align:left">Augmentations</th><th>Caract.</th><th>Comp.</th></tr>
           ${[0, 5, 10, 15, 20, 25, 30].map((n) => `<tr style="border-top:1px dashed var(--line)"><td style="text-align:left">${n + 1} à ${n + 5}</td><td>${R.advanceCost('char', n)}</td><td>${R.advanceCost('skill', n)}</td></tr>`).join('')}
         </table>
-        <p class="small muted" style="margin:8px 0 0">Talent : ${R.houseRules(c) ? '200 XP + 100 XP par niveau déjà pris (règles de la table)' : '100 XP × nombre de fois déjà pris + 1 (règles du livre)'}. Hors carrière : coût doublé, seulement avec l’accord du MJ. À changer dans le Carnet.</p>
+        <p class="small muted" style="margin:8px 0 0">Talent : ${R.houseRules(c) ? '200 XP + 100 XP par niveau déjà pris (règles de la table)' : '100 XP × nombre de fois déjà pris + 1 (règles du livre)'}. Hors carrière : coût doublé, seulement avec l’accord du MJ. Choisi dans l’onglet Groupe.</p>
       </section>
     </div>
     <section class="card">
@@ -1107,17 +1108,6 @@ function viewCarnet(c) {
             <option value="off" ${c.magicTab === 'off' ? 'selected' : ''}>Masquer</option>
           </select></div>
         <p class="small muted" style="margin:0">L'onglet apparaît tout seul si ton personnage a un talent de magie ou de foi (Magie des Arcanes, Magie Mineure, Béni, Invoquer…), des sorts, ou la compétence Langue (Magick), Focalisation ou Prière.${R.isCaster(c) ? ' <a href="#" data-act="tab" data-tab="magie">Ouvrir l’onglet Magie</a>' : ''}</p>
-      </section>
-      <section class="card">
-        <h2>Règles</h2>
-        <div class="field"><label>Coût des talents et des sorts</label>
-          <select data-bind="houseRules" data-rerender>
-            <option value="" ${R.houseRules(c) ? 'selected' : ''}>Règles de la table</option>
-            <option value="book" ${R.houseRules(c) ? '' : 'selected'}>Règles du livre</option>
-          </select></div>
-        <p class="small muted" style="margin:0">${R.houseRules(c)
-          ? '<b>Talents</b> : 200 XP + 100 XP par niveau déjà pris (200, 300, 400…). <b>Sorts des Arcanes</b> : 100 XP chacun, au plus BInt sorts par niveau de Magie des Arcanes (tous vents confondus) ; un sort appris ne s’oublie pas. Un humain n’a que le vent choisi avec le talent ; un Haut Elfe a tous les vents avec un seul talent.'
-          : '<b>Talents</b> : 100 XP × niveau visé (100, 200, 300…). <b>Sorts des Arcanes</b> : 100 XP, plus 100 XP tous les BFM sorts appris ; pas de plafond.'} Hors carrière (seulement avec l’accord du MJ), un talent coûte le double. Dans les deux cas, un sort pas encore appris se lance depuis le grimoire avec un NI doublé.</p>
       </section>
       <section class="card">
         <h2>Psychologie</h2>${bind('psychology', c.psychology, 'area')}
@@ -1391,6 +1381,30 @@ const gDate = (t) => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', m
 
 const logRow = (l) => `<div class="g-log ${l.pending ? 'pending' : ''}"><span class="small muted">${gDate(l.date)} · ${esc(l.who)}${l.pending ? ' · ⏳ en attente' : ''}</span><span>${esc(l.text)}</span></div>`;
 
+// Règles de la table ou du livre : dans un groupe, choisies par son administrateur et valables pour tous ;
+// sans groupe, choisies sur l'appareil
+const RULES_KEY = 'whfrp4.rules';
+function syncTableRules() { R.setTableRules(group.current ? (group.state.rules || '') : localStorage.getItem(RULES_KEY)); }
+function rulesCard(c) {
+  const house = R.houseRules(c);
+  const g = group.current; const canEdit = !g || group.isAdmin;
+  const field = canEdit
+    ? `<div class="field"><label>Coût des talents et des sorts${g ? ' (pour tout le groupe)' : ''}</label>
+        <select name="tableRules">
+          <option value="" ${house ? 'selected' : ''}>Règles de la table</option>
+          <option value="book" ${house ? '' : 'selected'}>Règles du livre</option>
+        </select></div>`
+    : `<p style="margin:0 0 6px"><b>${house ? 'Règles de la table' : 'Règles du livre'}</b></p>`;
+  const who = g ? `<p class="small muted" style="margin:0 0 6px">${group.isAdmin ? 'Tu es l’administrateur du groupe : ce choix vaut pour tous les joueurs.' : `Choisies par l’administrateur du groupe${group.adminName ? ` (${esc(group.adminName)})` : ''}.`}</p>` : '';
+  return `<section class="card">
+    <h2>Règles</h2>
+    ${field}${who}
+    <p class="small muted" style="margin:0">${house
+          ? '<b>Talents</b> : 200 XP + 100 XP par niveau déjà pris (200, 300, 400…). <b>Sorts des Arcanes</b> : 100 XP chacun, au plus BInt sorts par niveau de Magie des Arcanes (tous vents confondus) ; un sort appris ne s’oublie pas. Un humain n’a que le vent choisi avec le talent ; un Haut Elfe a tous les vents avec un seul talent.'
+          : '<b>Talents</b> : 100 XP × niveau visé (100, 200, 300…). <b>Sorts des Arcanes</b> : 100 XP, plus 100 XP tous les BFM sorts appris ; pas de plafond.'} Hors carrière (seulement avec l’accord du MJ), un talent coûte le double. Dans les deux cas, un sort pas encore appris se lance depuis le grimoire avec un NI doublé.</p>
+  </section>`;
+}
+
 function viewGroupe() {
   const g = group.current;
   if (!g) {
@@ -1403,7 +1417,8 @@ function viewGroupe() {
         </div>
         <p class="small muted" style="margin:10px 0 0">Un seul joueur crée le groupe, puis donne le code aux autres.</p>`
       : `<p class="small muted">Connecte-toi d'abord avec le nuage, en haut à droite.</p><button class="btn block" data-act="syncNow">${icon('cloud')} Se connecter</button>`}
-    </section></div>`;
+    </section>
+    ${rulesCard(C())}</div>`;
   }
   const s = group.state;
   const row = (inner, act, id) => `<div class="g-row" ${act ? `data-act="${act}" data-id="${id}" role="button"` : ''}>${inner}</div>`;
@@ -1469,9 +1484,10 @@ function viewGroupe() {
         <h2>${esc(g.name || 'Groupe')}</h2>
         <p style="margin:0 0 6px">Code à donner aux autres joueurs :</p>
         <div class="row"><code class="g-code">${esc(g.id)}</code><button class="btn small" data-act="gCopy">Copier</button></div>
-        ${Object.keys(g.members || {}).length ? `<p class="small muted" style="margin:10px 0 0">Membres : ${Object.values(g.members).map(esc).join(', ')}</p>` : ''}
+        ${Object.keys(g.members || {}).length ? `<p class="small muted" style="margin:10px 0 0">Membres : ${Object.entries(g.members).map(([id, n]) => `${esc(n)}${id === group.admin ? ' (administrateur)' : ''}`).join(', ')}</p>` : ''}
         <div class="add-row"><button class="btn ghost small" style="color:var(--blood)" data-act="gLeave">Quitter le groupe</button></div>
       </section>
+      ${rulesCard(C())}
     </div>
   </div>`;
 }
@@ -4448,6 +4464,15 @@ $app.addEventListener('input', (e) => {
 $app.addEventListener('change', (e) => {
   const el = e.target;
   if (el.dataset.jf || el.dataset.jt) { jSave(el, true); return; }
+  if (el.name === 'tableRules') {
+    const v = el.value === 'book' ? 'book' : '';
+    if (group.current) {
+      if (!group.isAdmin) { toast('Seul l’administrateur du groupe peut changer les règles'); render(); return; }
+      gOp({ t: 'rules', v });
+    } else { localStorage.setItem(RULES_KEY, v); render(); }
+    toast(v ? 'Règles du livre' : 'Règles de la table');
+    return;
+  }
   // Carrière choisie dans le Carnet : la classe et le schéma (si présent en bibliothèque) suivent
   if (el.name === 'carnetCareer') {
     const c = C();
