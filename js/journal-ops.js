@@ -175,7 +175,7 @@ export function applyJournalOp(s, op) {
       const add = (op.journal || []).filter((x) => !had.has(x.id)).sort((a, b) => (a.n || 0) - (b.n || 0));
       const renumber = s.journal.length > 0;
       for (const x of add) { s.journal.push(renumber ? { ...x, n: nextN() } : { ...x }); }
-      s.journal.sort((a, b) => (b.n || 0) - (a.n || 0));
+      s.journal.sort((a, b) => (b.n || 0) - (a.n || 0) || String(a.id).localeCompare(String(b.id)));
       const known = new Set(s.npcs.map((n) => n.id));
       const npcs = (op.npcs || []).filter((n) => !known.has(n.id));
       s.npcs.push(...npcs);

@@ -55,3 +55,16 @@ export function land(dice = 1) {
 
 // Prépare le son (geste de l'utilisateur) sans rien jouer
 export const unlock = () => { audio(); };
+
+// Dés 3D : un choc pendant le lancer (v = force du choc ; die = contre un autre dé, sinon contre la table)
+export function hit(v, die) {
+  const vol = Math.min(0.5, 0.04 + v / 40);
+  if (die) knock(2600 + Math.random() * 1800, 0.03, vol * 0.8);
+  else knock(900 + Math.random() * 900, 0.06, vol);
+}
+
+// Coup de poing sur la table (pour remettre à plat un dé cassé)
+export function thump() {
+  knock(130, 0.22, 0.7);
+  knock(420, 0.08, 0.35, 0.01);
+}

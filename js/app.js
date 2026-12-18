@@ -6,6 +6,7 @@ import * as SK from './sketch.js';
 import { applyJournalOp } from './journal-ops.js';
 import * as pen from './pen.js';
 import * as snd from './sound.js';
+import * as D3 from './dice3d.js';
 import { group, uid as gid, toSC, fmtMoney } from './group.js';
 
 // ================= Utilitaires =================
@@ -532,8 +533,8 @@ function viewSante(c) {
     ? Array.from({ length: total }, (_, i) => `<button class="pip ${red ? 'red' : ''} ${i < on ? 'on' : ''}" data-act="${act}" data-n="${i}" aria-label="point ${i + 1}"></button>`).join('')
     : '<span class="small muted">—</span>';
 
-  // Attaques : chaque arme + les mains nues
-  const weapons = [...c.weapons.map((w, i) => ({ w, i })).sort((a, b) => R.inHand(b.w) - R.inHand(a.w)), { w: { name: 'Mains nues', group: 'Bagarre', reach: 'Personnelle', damage: 'BF+0' }, i: -1 }];
+  // Attaques : chaque arme dans l'ordre du Sac (prendre une arme en main ne la déplace pas) + les mains nues
+  const weapons = [...c.weapons.map((w, i) => ({ w, i })), { w: { name: 'Mains nues', group: 'Bagarre', reach: 'Personnelle', damage: 'BF+0' }, i: -1 }];
   const tg = combatTalentGroups(c);
   const attackCard = ({ w, i }) => {
     const ws = R.weaponSkill(c, w);
@@ -568,9 +569,8 @@ function viewSante(c) {
       ${(() => { const t = weaponTags(w) + talentTags(c, ws.ranged ? tg.ranged : tg.melee); return t ? `<div class="atk-tags">${t}</div>` : ''; })()}
     </div>`;
   };
-  // Armes en main, mains nues, puis les armes pas en main (cartes réduites, à ouvrir une par une)
-  const offHand = weapons.filter(({ w, i }) => i >= 0 && !R.inHand(w));
-  const attacks = [...weapons.filter((x) => !offHand.includes(x)), ...offHand].map(attackCard).join('');
+  // Toujours l'ordre du Sac, mains nues à la fin ; les armes pas en main restent à leur place en cartes réduites
+  const attacks = weapons.map(attackCard).join('');
 
   // Défense et ordre d'action
   const dodge = c.skills.find((s) => R.norm(s.name) === 'esquive');
@@ -1427,7 +1427,7 @@ function viewGroupe() {
   }
   const s = group.state;
   const row = (inner, act, id) => `<div class="g-row" ${act ? `data-act="${act}" data-id="${id}" role="button"` : ''}>${inner}</div>`;
-  const places = [...new Set(s.items.map((it) => it.place || ''))].sort((a, b) => (a ? a.localeCompare(b, 'fr') : 1));
+  const places = [...new Set(s.items.map((it) => it.place || ''))].sort((a, b) => (!a || !b ? (a ? -1 : b ? 1 : 0) : a.localeCompare(b, 'fr', { sensitivity: 'base' }) || a.localeCompare(b, 'fr')));
   const items = places.map((p) => `${places.length > 1 || p ? `<div class="g-place">${esc(p || 'Sans lieu')}</div>` : ''}${s.items.filter((it) => (it.place || '') === p).map((it) => `
       <div class="g-row"><span class="g-main" data-act="gItem" data-id="${it.id}" role="button"><b>${esc(it.name)}</b>${it.note ? `<span class="small muted">${esc(it.note)}</span>` : ''}</span>
         <span class="g-qty"><button class="qty-btn" data-act="gQty" data-id="${it.id}" data-d="-1" aria-label="Moins">−</button><b>${num(it.qty)}</b><button class="qty-btn" data-act="gQty" data-id="${it.id}" data-d="1" aria-label="Plus">+</button></span></div>`).join('')}`).join('');
@@ -1489,7 +1489,7 @@ function viewGroupe() {
         <h2>${esc(g.name || 'Groupe')}</h2>
         <p style="margin:0 0 6px">Code à donner aux autres joueurs :</p>
         <div class="row"><code class="g-code">${esc(g.id)}</code><button class="btn small" data-act="gCopy">Copier</button></div>
-        ${Object.keys(g.members || {}).length ? `<p class="small muted" style="margin:10px 0 0">Membres : ${Object.entries(g.members).map(([id, n]) => `${esc(n)}${id === group.admin ? ' (administrateur)' : ''}`).join(', ')}</p>` : ''}
+        ${Object.keys(g.members || {}).length ? `<p class="small muted" style="margin:10px 0 0">Membres : ${Object.entries(g.members).sort(([ia, a], [ib, b]) => String(a).localeCompare(String(b), 'fr') || ia.localeCompare(ib)).map(([id, n]) => `${esc(n)}${id === group.admin ? ' (administrateur)' : ''}`).join(', ')}</p>` : ''}
         <div class="add-row"><button class="btn ghost small" style="color:var(--blood)" data-act="gLeave">Quitter le groupe</button></div>
       </section>
       ${rulesCard(C())}
@@ -1541,7 +1541,7 @@ const GROUP_ACTIONS = {
   },
   gDebt(el) {
     const s = group.state; const d = s.debts.find((x) => x.id === el.dataset.id);
-    const names = [...new Set([...Object.values(group.current?.members || {}), ...store.list().map((c) => c.name)])].filter(Boolean);
+    const names = [...new Set([...Object.values(group.current?.members || {}), ...store.list().map((c) => c.name)])].filter(Boolean).sort((a, b) => a.localeCompare(b, 'fr'));
     openDialog({
       title: d ? `Dette : ${d.who}` : 'Nouvelle dette',
       body: `${F.text('who', 'Qui doit', d?.who || '', 'full', 'autocomplete="off"')}
@@ -1579,7 +1579,7 @@ const GROUP_ACTIONS = {
   },
   gItem(el) {
     const s = group.state; const it = s.items.find((x) => x.id === el.dataset.id);
-    const places = [...new Set(s.items.map((x) => x.place).filter(Boolean))];
+    const places = [...new Set(s.items.map((x) => x.place).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
     const c = C();
     openDialog({
       title: it ? it.name : 'Objet commun',
@@ -1706,7 +1706,7 @@ function chooseImage(camera, onFile) {
   inp.onchange = () => { const f = inp.files[0]; if (f) onFile(f); };
   inp.click();
 }
-const byName = (a, b) => (a.name || '').localeCompare(b.name || '', 'fr');
+const byName = (a, b) => (a.name || '').localeCompare(b.name || '', 'fr') || String(a.id).localeCompare(String(b.id));
 
 const jShared = () => !!group.current;
 // Journal personnel : rangé dans la fiche (créé au premier besoin)
@@ -1829,7 +1829,7 @@ const NPC_ATT = { ami: ['Allié', 'good'], neutre: ['Neutre', ''], hostile: ['Ho
 const npcOf = (j, id) => j.npcs.find((n) => n.id === id);
 const npcName = (n) => `${n.dead ? '💀 ' : ''}${esc(n.name)}`;
 const deathLine = (j, n) => { const x = n.deathSid ? j.journal.find((y) => y.id === n.deathSid) : null; return `💀 Mort${x ? ` (session ${x.n})` : ''}${n.deathNote ? ` : ${esc(n.deathNote)}` : ''}`; };
-const npcSessions = (j, id) => j.journal.filter((s) => (s.npcIds || []).includes(id)).sort((a, b) => a.n - b.n);
+const npcSessions = (j, id) => j.journal.filter((s) => (s.npcIds || []).includes(id)).sort((a, b) => a.n - b.n || String(a.id).localeCompare(String(b.id)));
 const npcPlaces = (j, id) => j.lieux.filter((l) => (l.npcIds || []).includes(id)).sort(byName);
 const npcImg = (n) => (n.photo && media.get(n.photo)?.image) || n.portrait || '';
 const npcFace = (n, cls = '') => (npcImg(n) ? `<span class="npc-face ${cls}" style="background-image:url('${npcImg(n)}')"></span>`
@@ -1837,7 +1837,7 @@ const npcFace = (n, cls = '') => (npcImg(n) ? `<span class="npc-face ${cls}" sty
 const PLACE_KINDS = { ville: ['Ville', '🏰'], village: ['Village', '🏘️'], auberge: ['Auberge', '🍺'], donjon: ['Donjon, ruine', '🗝️'], nature: ['Nature', '🌲'], autre: ['Autre', '📍'] };
 const kindIco = (l) => (PLACE_KINDS[l.kind] || PLACE_KINDS.autre)[1];
 const placeOf = (j, id) => j.lieux.find((l) => l.id === id);
-const placeSessions = (j, id) => j.journal.filter((s) => (s.placeIds || []).includes(id)).sort((a, b) => a.n - b.n);
+const placeSessions = (j, id) => j.journal.filter((s) => (s.placeIds || []).includes(id)).sort((a, b) => a.n - b.n || String(a.id).localeCompare(String(b.id)));
 const placeImg = (l) => (l.photo && media.get(l.photo)?.image) || '';
 const placeChip = (l) => `<button class="chip" data-act="placeOpen" data-id="${l.id}">${kindIco(l)} ${esc(l.name)}</button>`;
 const secretOf = (kind, id) => (jShared() ? ensureJournal(C()).secret[kind][id] || '' : '');
@@ -1914,7 +1914,7 @@ function npcDialog(npc, linkTo = null) {
   const cur = npc ? { ...npc } : { name: '', role: '', place: '', attitude: 'inconnu', notes: '' };
   const img = npc ? npcImg(npc) : '';
   const seen = npc ? npcSessions(j, npc.id) : [];
-  const sessions = [...j.journal].sort((a, b) => b.n - a.n);
+  const sessions = [...j.journal].sort((a, b) => b.n - a.n || String(a.id).localeCompare(String(b.id)));
   openDialog({
     title: isNew ? 'Nouveau PNJ' : cur.name,
     cls: 'npc-dlg',
@@ -2161,14 +2161,14 @@ function viewJournal(c) {
             <div class="npc-chips">${(cur.npcIds || []).map((id) => npcOf(j, id)).filter(Boolean).map((n) => `<span class="npc-chip att-${n.attitude || 'inconnu'}">
                 <button data-act="npcOpen" data-id="${n.id}">${npcFace(n, 'mini')}${npcName(n)}</button><button class="x" data-act="jNpcUnlink" data-id="${n.id}" aria-label="Retirer de la session">×</button></span>`).join('')}</div>
             <form class="quick-add" data-form="jNpc"><input name="n" list="npcNames" autocomplete="off" placeholder="Nom du PNJ (déjà croisé ou nouveau)"><button class="btn small" type="submit">${icon('plus')}</button></form>
-            <datalist id="npcNames">${j.npcs.filter((n) => !(cur.npcIds || []).includes(n.id)).map((n) => `<option value="${esc(n.name)}">`).join('')}</datalist>
+            <datalist id="npcNames">${j.npcs.filter((n) => !(cur.npcIds || []).includes(n.id)).sort(byName).map((n) => `<option value="${esc(n.name)}">`).join('')}</datalist>
             ${cur.npcs ? `<label class="small muted">Notes</label>${jField(sid, 'npcs', cur.npcs, 'rows="2"', true)}` : ''}
           </div>
           <div class="field j-npcs"><label>Lieux visités</label>
             <div class="npc-chips">${(cur.placeIds || []).map((id) => placeOf(j, id)).filter(Boolean).map((l) => `<span class="npc-chip">
                 <button data-act="placeOpen" data-id="${l.id}">${kindIco(l)} ${esc(l.name)}</button><button class="x" data-act="jPlaceUnlink" data-id="${l.id}" aria-label="Retirer de la session">×</button></span>`).join('')}</div>
             <form class="quick-add" data-form="jPlace"><input name="n" list="placeNames" autocomplete="off" placeholder="Nom du lieu (déjà connu ou nouveau)"><button class="btn small" type="submit">${icon('plus')}</button></form>
-            <datalist id="placeNames">${j.lieux.filter((l) => !(cur.placeIds || []).includes(l.id)).map((l) => `<option value="${esc(l.name)}">`).join('')}</datalist>
+            <datalist id="placeNames">${j.lieux.filter((l) => !(cur.placeIds || []).includes(l.id)).sort(byName).map((l) => `<option value="${esc(l.name)}">`).join('')}</datalist>
             ${cur.places ? `<label class="small muted">Notes</label>${jField(sid, 'places', cur.places, 'rows="2"', true)}` : ''}
           </div>
           <div class="field full"><label>Butin et récompenses ${jEd(cur, 'loot')}</label>${jField(sid, 'loot', cur.loot, 'rows="3" placeholder="Pièces, objets trouvés, promesses…"', true)}</div>
@@ -3074,7 +3074,7 @@ const A = {
           suspense(f.querySelector('#iResult'), box('?', 'Le dé roule…', 'rolling'), () => {
             f.querySelector('#iResult').innerHTML = box(die, `Initiative : ${ib.total + die}`, 'ok');
             setTimeout(() => { save(die); dlg.close(); }, 900);
-          }, 900);
+          }, 900, [{ sides: 10, value: die }]);
         };
         f.querySelector('#iManual').onclick = () => {
           const d = num(f.die.value);
@@ -3619,6 +3619,10 @@ const A = {
           <label class="row small" style="flex:1"><input type="checkbox" id="soundToggle" ${snd.soundOn() ? 'checked' : ''} style="width:auto"> Son des dés</label>
           <button type="button" class="btn ghost small" id="soundTry">Écouter</button>
         </div>
+        <div class="row">
+          <label class="row small" style="flex:1"><input type="checkbox" id="dice3dToggle" ${D3.setting() ? 'checked' : ''} ${D3.supported() ? '' : 'disabled'} style="width:auto"> Dés 3D qui roulent sur l'écran${D3.supported() ? '' : ' (pas possible sur cet appareil)'}</label>
+          <button type="button" class="btn ghost small" id="dice3dTry">Essayer</button>
+        </div>
         <h3>Stylet</h3>
         <label class="row small"><input type="checkbox" id="penGuard" ${pen.settings.guard ? 'checked' : ''} style="width:auto"> Ignorer la paume pendant que j’écris au stylet (le doigt remarche 2 secondes après)</label>
         <label class="row small"><input type="checkbox" id="penZone" ${pen.settings.zone ? 'checked' : ''} style="width:auto"> Toucher un champ avec le stylet l’ouvre en grand pour écrire</label>
@@ -3648,6 +3652,12 @@ const A = {
         f.querySelector('#penGuard').onchange = (e) => { pen.settings.guard = e.target.checked; };
         f.querySelector('#penZone').onchange = (e) => { pen.settings.zone = e.target.checked; };
         f.querySelector('#soundToggle').onchange = (e) => { snd.setSound(e.target.checked); if (e.target.checked) { snd.rattle(2); setTimeout(() => snd.land(2), 180); } };
+        f.querySelector('#dice3dToggle').onchange = (e) => { D3.setSetting(e.target.checked); };
+        f.querySelector('#dice3dTry').onclick = () => {
+          if (!D3.enabled()) { toast(D3.setting() ? 'Dés 3D impossibles ici (animations réduites par le système)' : "Active d'abord les dés 3D"); return; }
+          const r = (n) => 1 + Math.floor(Math.random() * n);
+          D3.roll([{ sides: 20, value: r(20) }, ...d100Of(r(100))]).catch(() => toast('Les dés 3D ne se chargent pas'));
+        };
         f.querySelector('#soundTry').onclick = () => {
           if (!snd.soundOn()) { toast("Active d'abord le son"); return; }
           [0, 70, 150, 250, 380].forEach((t) => setTimeout(() => snd.rattle(2), t));
@@ -3907,10 +3917,23 @@ const d100Dice = (n, cls = '') => {
 
 // ---------- Suspense : les dés roulent, ralentissent, puis s'arrêtent (avec le son) ----------
 // html : les dés qui roulent (classe rolling) ; leurs nombres défilent, puis done() affiche le vrai résultat, déjà tiré.
+// dice : les mêmes dés pour les dés 3D (voir dice3d.js) ; si les dés 3D sont coupés ou impossibles, les dés dessinés roulent.
 let rolling = false;
-function suspense(el, html, done, ms = 1100) {
+function suspense(el, html, done, ms = 1100, dice = null) {
   if (rolling) return;
   el.innerHTML = html;
+  if (dice && D3.enabled() && D3.canRoll(dice)) {
+    rolling = true;
+    D3.roll(dice).then(() => {
+      rolling = false;
+      navigator.vibrate?.(35);
+      if (el.isConnected) done();
+    }, () => { rolling = false; roll2d(el, done, ms); });
+    return;
+  }
+  roll2d(el, done, ms);
+}
+function roll2d(el, done, ms) {
   const nums = [...el.querySelectorAll('.rolling b[data-max]')];
   const n = Math.max(1, el.querySelectorAll('.rolling .die').length);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { snd.land(n); done(); return; }
@@ -3933,6 +3956,8 @@ function suspense(el, html, done, ms = 1100) {
   tick();
 }
 const rollingD100 = `<div class="roll-res rolling">${d100Dice(null, 'rolling')}<div class="roll-verdict muted">Les dés roulent…</div></div>`;
+// Les dés 3D d'un jet : d100 = dizaines + unités (100 = 00 et 0)
+const d100Of = (n) => [{ tens: true, value: Math.floor((n % 100) / 10) }, { sides: 10, value: n % 10 }];
 
 // Retire un round aux sorts actifs choisis ; ceux qui tombent à 0 s'arrêtent
 function tickActive(c, pick) {
@@ -4004,8 +4029,10 @@ function wireMagicResult(root, c, spell) {
   root.querySelector('[data-mg=keep]')?.addEventListener('click', (e) => {
     const rounds = R.spellRounds(c, spell);
     c.activeSpells ??= [];
-    c.activeSpells = c.activeSpells.filter((a) => a.name !== spell.name);
-    c.activeSpells.push({ id: R.uid(), name: spell.name, ap: R.spellEffects(spell).ap || 0, left: rounds, duration: spell.duration || '' });
+    // Sort déjà actif : remis à neuf à sa place (ne passe pas en bas de la liste)
+    const act = { id: R.uid(), name: spell.name, ap: R.spellEffects(spell).ap || 0, left: rounds, duration: spell.duration || '' };
+    const at = c.activeSpells.findIndex((a) => a.name === spell.name);
+    if (at >= 0) c.activeSpells[at] = { ...act, id: c.activeSpells[at].id }; else c.activeSpells.push(act);
     commit(false);
     e.target.disabled = true; e.target.textContent = '⏳ Actif (onglet Magie)';
   });
@@ -4160,7 +4187,7 @@ function openRoll({ title, label, base, parts = null, combat = false, weapon = n
           c.fate.fortune = Math.max(0, (+c.fate.fortune || 0) - 1); commit(false);
           toast('Relance : 1 point de Chance dépensé');
           const roll = 1 + Math.floor(Math.random() * 100);
-          suspense(f.querySelector('#rResult'), rollingD100, () => show(roll));
+          suspense(f.querySelector('#rResult'), rollingD100, () => show(roll), undefined, d100Of(roll));
         });
         wireMagicResult(f.querySelector('#rResult'), c, spell);
         f.querySelector('#rAdv')?.addEventListener('click', (e) => {
@@ -4170,7 +4197,7 @@ function openRoll({ title, label, base, parts = null, combat = false, weapon = n
       };
       f.querySelector('#rRandom').addEventListener('click', () => {
         const roll = 1 + Math.floor(Math.random() * 100);
-        suspense(f.querySelector('#rResult'), rollingD100, () => show(roll));
+        suspense(f.querySelector('#rResult'), rollingD100, () => show(roll), undefined, d100Of(roll));
       });
       f.querySelector('#rManual').addEventListener('click', () => {
         const v = num(f.manual.value);
@@ -4214,7 +4241,8 @@ function openDice({ title = 'Lancer des dés', formula = '', heal = false, item 
           if (!p.sides) return `<span class="d-op">${sign}</span><span class="d-mod">${Math.abs(p.value)}</span>`;
           return `${sign ? `<span class="d-op">${sign}</span>` : ''}${p.values.map((v) => dieEl(p.sides, hide ? '?' : v, 'small')).join('')}`;
         }).join('');
-        suspense(out, `<div class="dice-res rolling"><div class="roll-die">?</div><div><div class="roll-verdict muted">${esc(r.formula)}</div><div class="d-faces dice rolling">${faces(r, true)}</div></div></div>`, () => reveal(r, faces));
+        const dice3d = r.parts.flatMap((p) => (p.sides ? p.values.flatMap((v) => (p.sides === 100 ? d100Of(v) : [{ sides: p.sides, value: v }])) : []));
+        suspense(out, `<div class="dice-res rolling"><div class="roll-die">?</div><div><div class="roll-verdict muted">${esc(r.formula)}</div><div class="d-faces dice rolling">${faces(r, true)}</div></div></div>`, () => reveal(r, faces), undefined, dice3d);
       };
       const reveal = (r, faces) => {
         const out = f.querySelector('#dResult');
@@ -4550,3 +4578,5 @@ store.sync();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
+// Dés 3D : bibliothèques chargées en arrière-plan, pour que le premier lancer parte tout de suite
+window.addEventListener('load', () => setTimeout(() => D3.preload().catch(() => {}), 1500));

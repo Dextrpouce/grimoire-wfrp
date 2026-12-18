@@ -3,6 +3,9 @@ import * as cloud from './cloud.js';
 import { upgradeCharacter } from './rules.js';
 import { FIREBASE_CONFIG } from './config.js';
 
+// Tri par nom, puis par identifiant en cas d'égalité : toujours le même ordre, sur tous les appareils
+const byNameId = (a, b) => (a.name || '').localeCompare(b.name || '', 'fr') || String(a.id).localeCompare(String(b.id));
+
 const DATA_KEY = 'whfrp4.data';
 const META_KEY = 'whfrp4.meta';
 
@@ -80,7 +83,7 @@ export const store = {
   },
 
   list() {
-    return Object.values(data.characters).sort((a, b) => a.name.localeCompare(b.name));
+    return Object.values(data.characters).sort(byNameId);
   },
   // Personnage affiché ; null s'il n'y en a aucun (l'appli propose alors d'en créer un)
   current() {
@@ -103,7 +106,7 @@ export const store = {
 
   // ----- Bibliothèque de carrières -----
   get userUid() { return cloud.user()?.uid || ''; },
-  careers() { return Object.values(lib.careers).sort((a, b) => a.name.localeCompare(b.name, 'fr')); },
+  careers() { return Object.values(lib.careers).sort(byNameId); },
   findCareer(name) {
     const n = (name || '').trim().toLowerCase();
     const all = this.careers().filter((t) => t.name.trim().toLowerCase() === n);
@@ -114,7 +117,7 @@ export const store = {
   removeCareer(id) { return libRemove('careers', id); },
 
   // ----- Bibliothèque de talents -----
-  talents() { return Object.values(lib.talents).sort((a, b) => a.name.localeCompare(b.name, 'fr')); },
+  talents() { return Object.values(lib.talents).sort(byNameId); },
   // Trouve un talent par son nom, un alias (nom anglais…) ou avec une précision entre parenthèses
   findTalent(name) {
     const full = normName(name);
@@ -127,7 +130,7 @@ export const store = {
   removeTalent(id) { return libRemove('talents', id); },
 
   // ----- Bibliothèque de sorts -----
-  spells() { return Object.values(lib.spells).sort((a, b) => a.name.localeCompare(b.name, 'fr')); },
+  spells() { return Object.values(lib.spells).sort(byNameId); },
   findSpell(name) {
     const n = normName(name);
     const all = this.spells().filter((t) => normName(t.name) === n);
