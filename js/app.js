@@ -3917,20 +3917,29 @@ const d100Dice = (n, cls = '') => {
 
 // ---------- Suspense : les dés roulent, ralentissent, puis s'arrêtent (avec le son) ----------
 // html : les dés qui roulent (classe rolling) ; leurs nombres défilent, puis done() affiche le vrai résultat, déjà tiré.
-// dice : les mêmes dés pour les dés 3D (voir dice3d.js) ; si les dés 3D sont coupés ou impossibles, les dés dessinés roulent.
+// dice : les mêmes dés pour les dés 3D (voir dice3d.js) : à l'arrêt, done() affiche le résultat et les dés 3D volent
+// jusqu'à leurs cases (les .die du résultat, dans l'ordre), où ils restent en image ;
+// si les dés 3D sont coupés ou impossibles, les dés dessinés roulent.
 let rolling = false;
 function suspense(el, html, done, ms = 1100, dice = null) {
   if (rolling) return;
-  el.innerHTML = html;
   if (dice && D3.enabled() && D3.canRoll(dice)) {
+    el.innerHTML = ''; // rien dans la fenêtre pendant que les dés 3D roulent : le résultat arrive avec eux
     rolling = true;
-    D3.roll(dice).then(() => {
-      rolling = false;
+    let landed = false;
+    D3.roll(dice, () => {
+      landed = true;
       navigator.vibrate?.(35);
-      if (el.isConnected) done();
-    }, () => { rolling = false; roll2d(el, done, ms); });
+      if (!el.isConnected) return [];
+      done();
+      return [...el.querySelectorAll('.die')].slice(0, dice.length);
+    }).then(() => { rolling = false; }, () => {
+      rolling = false;
+      if (!landed) { el.innerHTML = html; roll2d(el, done, ms); }
+    });
     return;
   }
+  el.innerHTML = html;
   roll2d(el, done, ms);
 }
 function roll2d(el, done, ms) {
@@ -4236,13 +4245,17 @@ function openDice({ title = 'Lancer des dés', formula = '', heal = false, item 
         const out = f.querySelector('#dResult');
         if (!r) { out.innerHTML = '<p class="small" style="color:var(--blood)">Formule non reconnue : écris par exemple <b>1d6+1</b> ou <b>2d10</b>.</p>'; return; }
         localStorage.setItem('whfrp4.dice', r.formula);
+        const count = r.parts.reduce((n, p) => n + (p.sides ? p.values.length * (p.sides === 100 ? 2 : 1) : 0), 0);
+        const size = count > 6 ? 'small' : '';
         const faces = (r, hide = false) => r.parts.map((p, i) => {
           const sign = i === 0 ? (p.sign < 0 || p.value < 0 ? '−' : '') : (p.sign < 0 || p.value < 0 ? '−' : '+');
           if (!p.sides) return `<span class="d-op">${sign}</span><span class="d-mod">${Math.abs(p.value)}</span>`;
-          return `${sign ? `<span class="d-op">${sign}</span>` : ''}${p.values.map((v) => dieEl(p.sides, hide ? '?' : v, 'small')).join('')}`;
+          // d100 : deux d10, dizaines puis unités (comme au test)
+          const die = (v) => (p.sides === 100 ? dieEl(10, hide ? '?' : Math.floor((v % 100) / 10), `${size} tens`, 0, 9) + dieEl(10, hide ? '?' : v % 10, size, 0, 9) : dieEl(p.sides, hide ? '?' : v, size));
+          return `${sign ? `<span class="d-op">${sign}</span>` : ''}${p.values.map(die).join('')}`;
         }).join('');
         const dice3d = r.parts.flatMap((p) => (p.sides ? p.values.flatMap((v) => (p.sides === 100 ? d100Of(v) : [{ sides: p.sides, value: v }])) : []));
-        suspense(out, `<div class="dice-res rolling"><div class="roll-die">?</div><div><div class="roll-verdict muted">${esc(r.formula)}</div><div class="d-faces dice rolling">${faces(r, true)}</div></div></div>`, () => reveal(r, faces), undefined, dice3d);
+        suspense(out, `<div class="dice-res rolling"><div class="roll-die">?</div><div class="d-faces dice rolling">${faces(r, true)}</div></div>`, () => reveal(r, faces), undefined, dice3d);
       };
       const reveal = (r, faces) => {
         const out = f.querySelector('#dResult');
@@ -4251,7 +4264,7 @@ function openDice({ title = 'Lancer des dés', formula = '', heal = false, item 
         const gain = Math.max(0, Math.min(r.total, max - cur));
         out.innerHTML = `<div class="dice-res">
             <div class="roll-die">${r.total}</div>
-            <div><div class="roll-verdict">${esc(r.formula)}</div><div class="d-faces dice">${faces(r)}</div></div>
+            <div class="d-faces dice">${faces(r)}</div>
           </div>
           ${f.heal.checked ? `<div class="row" style="margin-top:10px;flex-wrap:wrap">
             <button type="button" class="btn green small" id="dHeal" ${gain ? '' : 'disabled'}>${gain ? `Soigner +${gain} Blessures` : 'Blessures déjà au maximum'}</button>

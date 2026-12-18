@@ -441,7 +441,12 @@ label.chip:has(input:checked) { background: var(--blood); color: #fbe9d3; border
 .roll-detail { font-family: var(--font-body); font-size: 14px; color: var(--ink-soft); line-height: 1.5; }
 .roll-detail b { font-size: 15px; color: var(--ink); }
 .roll-detail .rp { white-space: nowrap; }
-.roll-res { display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: 12px; border: 2px solid; animation: pop .25s ease-out; }
+.roll-res { display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: 12px; border: 2px solid; animation: card-open .45s cubic-bezier(.2, .8, .2, 1) both; }
+/* Carte du résultat : elle se déroule depuis le milieu (sans bouger ses cases : les dés 3D y arrivent), puis le texte glisse dedans */
+@keyframes card-open { from { clip-path: inset(0 50% 0 50% round 12px); opacity: .3; } to { clip-path: inset(0 0 0 0 round 12px); opacity: 1; } }
+@keyframes card-in { from { opacity: 0; transform: translateX(-10px); } }
+.roll-res > div:not(.dice), .dice-res > .roll-die { animation: card-in .35s .25s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .roll-res, .dice-res, .roll-res > div:not(.dice), .dice-res > .roll-die { animation: none; } }
 .roll-res.ok { border-color: var(--green); background: rgba(62, 110, 58, .12); }
 .roll-res.ko { border-color: var(--blood); background: rgba(140, 28, 28, .08); }
 .roll-die { width: 64px; height: 64px; border-radius: 14px; display: grid; place-items: center; font-family: var(--font-title); font-weight: 900; font-size: 30px; background: var(--ink); color: var(--gold-hi); flex: none; }
@@ -860,6 +865,10 @@ dialog.pen-zone::backdrop { background: rgba(8, 5, 4, .8); }
 dialog.dice3d { position: fixed; inset: 0; width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; border: 0; background: rgba(8, 5, 4, .18); overflow: hidden; transition: opacity .35s; animation: none; }
 dialog.dice3d::backdrop { background: transparent; backdrop-filter: none; }
 dialog.dice3d.out { opacity: 0; }
+dialog.dice3d.fly { background: transparent; transition: opacity .35s, background-color .5s; }
+/* Dé 3D arrivé dans sa case : son image remplace le dé dessiné */
+.die.d3 { animation: none; }
+.die.d3 canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 dialog.dice3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 .d3-hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 12px 18px; border-radius: 14px; background: rgba(21, 16, 13, .88); border: 1px solid var(--gold); color: var(--gold-hi); font: 700 16px var(--font-title); text-align: center; pointer-events: none; animation: d3pulse 1.2s ease-in-out infinite; max-width: calc(100% - 32px); }
 .d3-hint[hidden] { display: none; }
@@ -922,8 +931,9 @@ textarea.pz-text { flex: 1; resize: none; }
 /* Autres dés */
 .dice-presets { display: flex; flex-wrap: wrap; gap: 6px; }
 .dice-presets .chip small { opacity: .7; margin-left: 2px; }
-.dice-res { display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: 12px; border: 2px solid var(--gold); background: rgba(184, 137, 47, .1); animation: pop .25s ease-out; }
+.dice-res { display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: 12px; border: 2px solid var(--gold); background: rgba(184, 137, 47, .1); animation: card-open .45s cubic-bezier(.2, .8, .2, 1) both; }
 .d-faces { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 6px; }
+.dice-res .d-faces { margin-top: 0; gap: 8px; }
 .d-op { font-weight: 700; }
 .d-mod { font-family: var(--font-title); font-weight: 900; font-size: 18px; }
 .item-die { color: var(--blood); flex: none; }
@@ -940,7 +950,7 @@ textarea.pz-text { flex: 1; resize: none; }
 .die b { position: relative; font-weight: 700; color: var(--die-ink); line-height: 1; text-shadow: 0 1px 0 rgba(255, 255, 255, .5); }
 .die.d4 b { margin-top: 26%; } .die.d10 b { margin-top: -4%; } .die.d8 b, .die.d12 b { margin-top: 4%; }
 .die.small { width: 42px; height: 42px; font-size: 18px; }
-.dice.pct .die.tens { --die-fill: #f1cf7c; --die-line: #8a5d0c; --die-ink: #3a2405; }
+.dice.pct .die.tens, .d-faces .die.tens { --die-fill: #f1cf7c; --die-line: #8a5d0c; --die-ink: #3a2405; }
 .roll-res.ko .dice.pct .die { --die-line: var(--blood); }
 .roll-res.ok .dice.pct .die { --die-line: var(--green); }
 @keyframes die-in { from { transform: rotate(-200deg) scale(.4); opacity: 0; } }

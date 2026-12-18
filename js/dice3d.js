@@ -120,7 +120,7 @@ function dieType(key) {
   const [body, ink, edge] = STYLE[key];
   const aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
 
-  const pos = [], nor = [], uv = [], mats = [];
+  const pos = [], nor = [], uv = [], mats = [], ups = [];
   faces.forEach((f, fi) => {
     const P = f.idx.map((i) => V[i]), nrm = f.n, c = f.c, k = P.length;
     // axe « haut » du dessin : de la ceinture vers la pointe (d10), vers un bord (carrés), vers un sommet (le reste)
@@ -128,7 +128,7 @@ function dieType(key) {
     if (sides === 10) { apex = P.reduce((b, p, i) => (p.distanceTo(c) > P[b].distanceTo(c) ? i : b), 0); up = P[apex].clone().sub(P[(apex + 2) % 4]); }
     else if (k === 4) up = P[0].clone().add(P[1]).multiplyScalar(0.5).sub(c);
     else up = P[0].clone().sub(c);
-    up.normalize();
+    up.normalize(); ups.push(up);
     const right = up.clone().cross(nrm);
     const q = P.map((p) => { const d = p.clone().sub(c); return [d.dot(right), d.dot(up)]; });
     const xs = q.map((a) => a[0]), ys = q.map((a) => a[1]);
@@ -163,7 +163,7 @@ function dieType(key) {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   let o = 0; faces.forEach((f, i) => { const cnt = (f.idx.length - 2) * 3; g.addGroup(o, cnt, i); o += cnt; });
   return (TYPES[key] = {
-    sides, zero, read, vals, sym: rotations(V), g, mats,
+    sides, zero, read, vals, sym: rotations(V), g, mats, ups, verts: V, normals: faces.map((f) => f.n),
     rest: faces[0].n.dot(faces[0].c), // hauteur du centre quand le dé est posé à plat
     cverts: V.map((v) => new CANNON.Vec3(v.x, v.y, v.z)), cfaces: faces.map((f) => f.idx),
   });
@@ -207,7 +207,7 @@ function faceTexture(sides, body, ink, edge, U, C, marks, aniso) {
 }
 
 // ---------- Scène (créée au premier lancer) ----------
-let renderer, scene, camera, sun, layer, hint, shown = [];
+let renderer, scene, camera, sun, floor, layer, hint, shown = [];
 let bounds = { x: 5, zMin: -5, zMax: 5 };
 const draw = () => renderer.render(scene, camera);
 
@@ -240,7 +240,7 @@ function setup() {
   Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 50 });
   sun.shadow.bias = -0.0008;
   scene.add(sun);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.ShadowMaterial({ opacity: 0.45 }));
+  floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.ShadowMaterial({ opacity: 0.45 }));
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
   scene.add(floor);
   camera = new THREE.PerspectiveCamera(38, 1, 0.5, 200);
@@ -425,18 +425,112 @@ function play(sim, meshes, offsets) {
   });
 }
 
+// ---------- Arrivée : les dés volent jusqu'à leur case dans la fenêtre, puis y restent en image ----------
+// Orientation d'arrivée : le dé garde sa face du dessus et tourne sur lui-même pour que le chiffre se lise droit
+function uprightQ(t, q, value) {
+  const Y = new THREE.Vector3(0, 1, 0);
+  let a;
+  if (t.sides === 4) { // le d4 se lit en bas : une face de côté tournée vers le joueur
+    const side = t.normals.map((n) => n.clone().applyQuaternion(q)).filter((n) => n.y > -0.9)
+      .reduce((b, n) => (Math.atan2(Math.abs(n.x), n.z) < Math.atan2(Math.abs(b.x), b.z) ? n : b));
+    a = -Math.atan2(side.x, side.z);
+  } else {
+    const u = t.ups[t.vals.indexOf(value)].clone().applyQuaternion(q);
+    a = Math.PI - Math.atan2(u.x, u.z); // haut du chiffre vers le haut de l'écran
+  }
+  return new THREE.Quaternion().setFromAxisAngle(Y, a).multiply(q);
+}
+// Position et taille pour que le dé tienne dans la case (rect, en pixels de l'écran)
+function slotPose(t, q, rect, cr) {
+  const ray = new THREE.Raycaster(), p = new THREE.Vector3(), w = new THREE.Vector3();
+  const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+  let ax = cx, ay = cy, s = 0.3;
+  for (let it = 0; it < 4; it++) {
+    ray.setFromCamera(new THREE.Vector2((ax - cr.left) / cr.width * 2 - 1, -((ay - cr.top) / cr.height) * 2 + 1), camera);
+    ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -t.rest * s), p);
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const v of t.verts) {
+      w.copy(v).multiplyScalar(s).applyQuaternion(q).add(p).project(camera);
+      const x = cr.left + (w.x + 1) / 2 * cr.width, y = cr.top + (1 - w.y) / 2 * cr.height;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    if (it === 3) break;
+    ax += cx - (x0 + x1) / 2; ay += cy - (y0 + y1) / 2; // le dessin du dé centré dans la case
+    s *= Math.min(rect.width, rect.height) * FIT / Math.max(x1 - x0, y1 - y0);
+  }
+  return { p: p.clone(), s, q };
+}
+// le dé déborde un peu de sa case (chiffres plus lisibles) ; la photo prend ce débord
+const FIT = 1.12, PAD = 0.16;
+const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
+function fly(meshes, types, values, els) {
+  const cv = renderer.domElement, cr = cv.getBoundingClientRect();
+  // sans l'animation d'entrée du dé dessiné (il arrive petit et tourné) : la case à sa vraie taille
+  els.forEach((e) => { e.classList.add('d3'); e.style.visibility = 'hidden'; });
+  // une animation qui change la taille ou la place d'une case (transform) est finie tout de suite ; l'ouverture de la carte (clip-path) continue
+  document.getAnimations().forEach((an) => {
+    const t = an.effect?.target;
+    if (t instanceof Element && els.some((e) => t.contains(e)) && an.effect.getKeyframes().some((k) => 'transform' in k || 'scale' in k || 'translate' in k)) an.finish();
+  });
+  const rects = els.map((e) => e.getBoundingClientRect());
+  if (rects.some((r) => r.width < 8 || r.bottom < 0 || r.top > innerHeight)) { els.forEach((e) => (e.style.visibility = '')); return Promise.resolve(false); }
+  const from = meshes.map((m) => ({ p: m.position.clone(), q: m.quaternion.clone() }));
+  const to = meshes.map((m, i) => slotPose(types[i], uprightQ(types[i], m.quaternion, values[i]), rects[i], cr));
+  layer.classList.add('fly');
+  const D = 620, GAP = 70, total = D + GAP * (meshes.length - 1);
+  return new Promise((done) => {
+    let t0 = 0;
+    const tick = (now) => {
+      t0 ||= now;
+      const t = now - t0;
+      meshes.forEach((m, i) => {
+        const e = ease(Math.min(1, Math.max(0, (t - i * GAP) / D))), a = from[i], b = to[i];
+        m.position.lerpVectors(a.p, b.p, e);
+        m.position.y += Math.sin(Math.PI * e) * 2.2; // petit saut en l'air
+        m.scale.setScalar(1 + (b.s - 1) * e);
+        m.quaternion.slerpQuaternions(a.q, b.q, e);
+      });
+      floor.material.opacity = 0.45 * (1 - Math.min(1, t / total)); // l'ombre s'efface avec la table
+      draw();
+      if (t < total && layer.open) { requestAnimationFrame(tick); return; }
+      // photo de chaque dé arrivé, prise sur l'image de l'écran, qui remplace le dé dessiné
+      // en double définition au moins, pour une image nette
+      floor.visible = false;
+      if (renderer.getPixelRatio() < 2) renderer.setPixelRatio(2);
+      draw();
+      const k = cv.width / cr.width;
+      els.forEach((e, i) => {
+        const r = rects[i], c = document.createElement('canvas'), x = r.left - r.width * PAD, y = r.top - r.height * PAD, w = r.width * (1 + 2 * PAD), h = r.height * (1 + 2 * PAD);
+        c.width = Math.round(w * k); c.height = Math.round(h * k);
+        c.style.inset = `${-PAD * 100}%`; c.style.width = c.style.height = `${(1 + 2 * PAD) * 100}%`;
+        c.getContext('2d').drawImage(cv, (x - cr.left) * k, (y - cr.top) * k, w * k, h * k, 0, 0, c.width, c.height);
+        c.setAttribute('role', 'img');
+        c.setAttribute('aria-label', e.textContent.trim());
+        e.replaceChildren(c);
+        e.style.visibility = '';
+      });
+      floor.visible = true; floor.material.opacity = 0.45;
+      done(true);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
 // ---------- Lancer ----------
 // dice : [{ sides: 4|6|8|10|12|20, value }] ; dizaines du d100 : { tens: true, value: 0–9 } ; d10 : 10 (ou 0) = face « 0 ».
-// Rend une promesse résolue quand les dés sont arrêtés (le calque disparaît ensuite tout seul).
+// slots (facultatif) : appelé à l'arrêt des dés ; affiche le résultat et rend les cases des dés (un élément par dé, dans l'ordre).
+// Les dés y volent puis y restent en image. Sans cases, le calque s'efface tout seul.
+// Rend une promesse résolue à la fin.
 let busy = false;
-export async function roll(dice) {
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+export async function roll(dice, slots) {
   if (busy || !canRoll(dice)) throw new Error('dice3d: lancer impossible');
   busy = true;
   try {
     await preload();
     setup();
     qa ||= new THREE.Quaternion(); qb ||= new THREE.Quaternion();
-    layer.classList.remove('out');
+    layer.classList.remove('out', 'fly');
     if (!layer.open) layer.showModal();
     layout();
     const types = dice.map((d) => dieType(d.tens ? 'tens' : d.sides));
@@ -447,6 +541,16 @@ export async function roll(dice) {
     const offsets = types.map((t, i) => offsetFor(t, values[i], sim.landed[i].face));
     await play(sim, shown, offsets);
     snd.land(dice.length);
+    if (slots) {
+      await wait(200); // les dés restent un instant sur la table
+      let els = null;
+      try { els = await slots(); } catch { els = null; }
+      els = els?.length === dice.length ? [...els] : null;
+      els?.forEach((e) => { e.classList.add('d3'); e.style.visibility = 'hidden'; }); // les dés dessinés attendent les dés 3D
+      await wait(260); // la carte du résultat s'ouvre, puis les dés y volent
+      if (els && layer.open && await fly(shown, types, values, els)) { layer.close(); return; }
+      els?.forEach((e) => { e.classList.remove('d3'); e.style.visibility = ''; });
+    }
     // les dés restent un instant sous les yeux, puis le calque s'efface
     setTimeout(() => {
       layer.classList.add('out');
