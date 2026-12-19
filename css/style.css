@@ -1165,3 +1165,6 @@ textarea.pz-text { flex: 1; resize: none; }
 .ar-row.tap { cursor: pointer; }
 .ar-row.tap:active { background: rgba(201, 154, 62, .15); }
 .ar-go { color: var(--ink-soft); font-size: 20px; line-height: 1; margin-left: -4px; }
+.ar-tie { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 99px; font-family: var(--font-body); font-size: 11px; font-weight: 600; line-height: 1.5;
+  color: var(--blue); background: rgba(47, 93, 124, .12); border: 1px solid rgba(47, 93, 124, .3); white-space: nowrap; vertical-align: 1px; }
+.ar-who .ar-tie { margin: 2px 0 0; }
