@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dés 3D — prototype</title>
+<meta name="claude:search" content="Prototype de dés 3D pour jeu de rôle : d4, d6, d8, d10, d12, d20 et d100 (deux d10, dizaines dorées et unités rouges) roulent et rebondissent sur une table avec une vraie physique. On choisit le nombre de dés, on lance, et la page affiche chaque dé et le total, ou la réussite et les degrés de réussite d'un test au d100 de Warhammer. Ambiance sombre, cuir et or, comme le lanceur de dés d'une table virtuelle.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Crimson+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#15100d;--parch:#efe4cb;--parch2:#e2d2ae;--edge:#b69a68;--ink:#2a1e16;--ink-soft:#6e5c49;--blood:#8c1c1c;--gold:#c99a3e;--gold-hi:#ebc675;--on-dark:#ecdcc0;--soft:#a8957b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--on-dark);font:17px/1.45 'Crimson Pro',Georgia,serif;display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+header{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;padding:10px 16px 8px}
+h1{font:900 24px/1.05 Cinzel,Georgia,serif;color:var(--gold-hi);margin:0}
+header span{color:var(--soft);font-size:15px}
+#perf{margin-left:auto;font-size:14px;color:var(--soft)}
+#stage{flex:1;position:relative;overflow:hidden;background:radial-gradient(ellipse 90% 80% at 50% 45%,#4a2a20 0%,#2c1913 55%,#140c09 100%)}
+#stage::after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 5px #3d2a1d,inset 0 0 0 7px #6b4e2e,inset 0 0 80px rgba(0,0,0,.75)}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;padding:12px 18px;border-radius:14px;background:rgba(21,16,13,.85);border:1px solid var(--gold);color:var(--gold-hi);font:700 16px Cinzel,Georgia,serif;text-align:center;pointer-events:none;animation:pulse 1.2s ease-in-out infinite;max-width:calc(100% - 32px)}
+#hint[hidden]{display:none}
+@keyframes pulse{50%{opacity:.6}}
+@media(prefers-reduced-motion:reduce){#hint{animation:none}}
+#loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--soft);font-size:16px;padding:16px;text-align:center}
+#result{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:14px;padding:10px 18px;border-radius:14px;background:rgba(21,16,13,.82);border:1px solid #5a4330;box-shadow:0 6px 24px rgba(0,0,0,.5);opacity:0;transition:opacity .25s;pointer-events:none;max-width:calc(100% - 32px);width:max-content}
+#result.show{opacity:1}
+#result b{font:900 44px/1 Cinzel,Georgia,serif;color:var(--gold-hi)}
+#result div{font-size:17px;line-height:1.25}
+#result .ok{color:#8fd07f;font-weight:700}
+#result .ko{color:#f08a7e;font-weight:700}
+#result small{display:block;color:var(--soft);font-size:14px}
+#panel{background:linear-gradient(var(--parch),var(--parch2));color:var(--ink);border-top:3px solid var(--gold);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:grid;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:end}
+label{display:grid;gap:2px;font-size:14px;color:var(--ink-soft);font-weight:600}
+input[type=number],select{font:600 16px 'Crimson Pro',Georgia,serif;color:var(--ink);background:#fbf5e6;border:1px solid var(--edge);border-radius:10px;height:44px;padding:0 10px}
+input[type=number]{width:92px}
+#diff{width:172px}
+button{font:700 15px Cinzel,Georgia,serif;letter-spacing:.02em;height:46px;padding:0 14px;border-radius:12px;border:1px solid #5a1212;background:var(--blood);color:#f6e8cf;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#go{flex:1 1 180px}
+.dice{display:grid;grid-template-columns:auto repeat(7,minmax(0,1fr));gap:6px;align-items:end}
+.dice button{padding:0 4px;background:#3a2a1e;border-color:#241a12;display:grid;place-items:center;height:56px;gap:0;line-height:1}
+.dice button svg{width:22px;height:22px;display:block}
+.dice button span{font-size:13px}
+#count{width:64px}
+.opts{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:15px}
+.opts label{display:flex;align-items:center;gap:6px;font-weight:400;color:var(--ink);min-height:32px}
+.opts input{width:20px;height:20px;accent-color:var(--blood)}
+.note{font-size:14px;color:var(--ink-soft);margin:0}
+</style>
+</head>
+<body>
+<header>
+  <h1>Dés 3D</h1><span>prototype, hors application</span>
+  <span id="perf"></span>
+</header>
+
+<main id="stage">
+  <div id="loading">Chargement des dés…</div>
+  <div id="result" aria-live="polite"></div>
+  <div id="hint" hidden>Un dé est cassé : tape sur la table</div>
+</main>
+
+<section id="panel">
+  <div class="row">
+    <label>Compétence<input id="skill" type="number" min="1" max="150" value="45" inputmode="numeric"></label>
+    <label>Difficulté<select id="diff">
+      <option value="60">Très facile (+60)</option><option value="40">Facile (+40)</option><option value="20">Moyenne (+20)</option>
+      <option value="0" selected>Exigeante (+0)</option><option value="-10">Difficile (−10)</option><option value="-20">Ardue (−20)</option><option value="-30">Très difficile (−30)</option>
+    </select></label>
+    <label>Résultat imposé<input id="forced" type="number" min="1" max="100" placeholder="au hasard" inputmode="numeric"></label>
+    <button id="go" disabled>Lancer le test (d100)</button>
+  </div>
+  <div class="dice" id="dice">
+    <label>Nombre<select id="count"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+  </div>
+  <div class="opts">
+    <label><input id="sound" type="checkbox" checked>Son</label>
+    <label><input id="shadows" type="checkbox" checked>Ombres</label>
+    <label><input id="hd" type="checkbox" checked>Haute définition</label>
+  </div>
+  <p class="note">Valeurs d'exemple. Le résultat est tiré d'abord, comme dans l'appli. La physique fait rouler les dés, puis les chiffres sont placés pour que la face du dessus montre ce résultat. « Résultat imposé » vaut pour le d100 et le test, et sert à le vérifier.</p>
+</section>
+
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import * as CANNON from 'cannon-es';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const $ = (id) => document.getElementById(id);
+const stage = $('stage');
+const oops = (e) => { const l = $('loading'); if (l) l.textContent = 'Erreur : ' + (e?.message || e); };
+addEventListener('error', (e) => oops(e.error || e.message));
+addEventListener('unhandledrejection', (e) => oops(e.reason));
+
+// ---------- Formes ----------
+const v3 = (a) => new THREE.Vector3(...a);
+const uniq = (pts) => pts.filter((p, i) => pts.findIndex((q) => q.distanceToSquared(p) < 1e-8) === i);
+const verts = (geo) => { const a = geo.attributes.position; return uniq(Array.from({ length: a.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(a, i))); };
+function d10Verts() {
+  // trapézoèdre pentagonal : anneau en zigzag (hauteur calculée pour des faces planes) et deux pointes
+  const c = Math.cos(Math.PI / 5), zig = (1 - c) / (1 + c), V = [];
+  for (let i = 0; i < 10; i++) { const b = i * Math.PI / 5; V.push(new THREE.Vector3(Math.cos(b), i % 2 ? -zig : zig, Math.sin(b))); }
+  return [...V, v3([0, 1, 0]), v3([0, -1, 0])];
+}
+const SHAPES = {
+  d4: () => [[1, 1, 1], [-1, -1, 1], [-1, 1, -1], [1, -1, -1]].map(v3),
+  d6: () => [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => v3([x, y, z])))),
+  d8: () => [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(v3),
+  d10: d10Verts,
+  d12: () => verts(new THREE.DodecahedronGeometry(1, 0)),
+  d20: () => verts(new THREE.IcosahedronGeometry(1, 0)),
+};
+
+// Faces d'un polyèdre convexe : plans qui laissent tous les sommets du même côté. Sommets en sens trigonométrique vu de dehors.
+function hullFaces(V) {
+  const planes = [];
+  for (let i = 0; i < V.length; i++) for (let j = i + 1; j < V.length; j++) for (let k = j + 1; k < V.length; k++) {
+    const n = new THREE.Vector3().subVectors(V[j], V[i]).cross(new THREE.Vector3().subVectors(V[k], V[i]));
+    if (n.lengthSq() < 1e-10) continue;
+    n.normalize();
+    let d = n.dot(V[i]); if (d < 0) { n.negate(); d = -d; }
+    if (V.some((v) => n.dot(v) > d + 1e-5) || planes.some((p) => p.n.dot(n) > 0.9999)) continue;
+    planes.push({ n, d });
+  }
+  return planes.map(({ n, d }) => {
+    const idx = V.map((v, i) => i).filter((i) => Math.abs(n.dot(V[i]) - d) < 1e-5);
+    const c = idx.reduce((s, i) => s.add(V[i]), new THREE.Vector3()).divideScalar(idx.length);
+    const u = V[idx[0]].clone().sub(c).normalize(), w = n.clone().cross(u);
+    const ang = (i) => { const p = V[i].clone().sub(c); return Math.atan2(p.dot(w), p.dot(u)); };
+    idx.sort((a, b) => ang(a) - ang(b));
+    return { idx, n, c };
+  });
+}
+
+// Rotations qui laissent le dé identique à lui-même : la physique décide quelle face arrive en haut,
+// on tourne le dessin par l'une d'elles pour y amener la valeur tirée. Le dé a la même forme, le mouvement ne change pas.
+function rotations(V) {
+  const a = V[0], b = V.find((v) => Math.abs(v.clone().normalize().dot(a.clone().normalize())) < 0.99);
+  const frame = (p, q) => { const x = p.clone().normalize(), z = p.clone().cross(q).normalize(); return new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z); };
+  const inv = frame(a, b).invert(), out = [];
+  for (const a2 of V) for (const b2 of V) {
+    if (a2 === b2 || Math.abs(a2.length() - a.length()) > 1e-4 || Math.abs(b2.length() - b.length()) > 1e-4 || Math.abs(a2.dot(b2) - a.dot(b)) > 1e-4) continue;
+    const q = new THREE.Quaternion().setFromRotationMatrix(frame(a2, b2).multiply(inv));
+    if (!V.every((v) => { const w = v.clone().applyQuaternion(q); return V.some((u) => u.distanceToSquared(w) < 1e-6); })) continue;
+    if (!out.some((o) => Math.abs(o.dot(q)) > 0.9999)) out.push(q);
+  }
+  return out;
+}
+
+// ---------- Les types de dés ----------
+const TYPES = {
+  d4:   { shape: 'd4',  size: 1.45, n: 4,  body: '#2f6b46', ink: '#f3e6cb', edge: 'rgba(0,20,8,.5)' },
+  d6:   { shape: 'd6',  size: 1.25, n: 6,  body: '#ece0c4', ink: '#2a1e16', edge: 'rgba(80,60,30,.4)', pips: true },
+  d8:   { shape: 'd8',  size: 1.3,  n: 8,  body: '#2f5d7c', ink: '#f3e6cb', edge: 'rgba(0,10,25,.5)' },
+  d10:  { shape: 'd10', size: 1.05, n: 10, body: '#7d1616', ink: '#f3e6cb', edge: 'rgba(30,0,0,.55)', zero: true },
+  tens: { shape: 'd10', size: 1.05, n: 10, body: '#c99a3e', ink: '#2a1407', edge: 'rgba(70,40,10,.55)', zero: true, tens: true },
+  d12:  { shape: 'd12', size: 1.1,  n: 12, body: '#6b4a2b', ink: '#f3e6cb', edge: 'rgba(30,15,5,.5)' },
+  d20:  { shape: 'd20', size: 1.25, n: 20, body: '#1f1b19', ink: '#ebc675', edge: 'rgba(0,0,0,.6)' },
+};
+const labelOf = (t, v) => t.tens ? String(v * 10).padStart(2, '0') : String(v);
+
+function buildType(t, aniso) {
+  let V = SHAPES[t.shape]();
+  const r = Math.max(...V.map((v) => v.length()));
+  V = V.map((v) => v.multiplyScalar(t.size / r));
+  const faces = hullFaces(V);
+  // Directions de lecture : la face du dessus, sauf le d4 qui se lit en bas (la face posée sur la table)
+  const read = t.shape === 'd4' ? faces.map((f) => f.n.clone().negate()) : faces.map((f) => f.n);
+  // Valeurs : faces opposées qui font n + 1 (0–9 pour le d10)
+  const vals = new Array(read.length).fill(0);
+  let lo = 1, hi = t.n;
+  read.forEach((d, i) => {
+    if (vals[i]) return;
+    const o = read.findIndex((e, j) => !vals[j] && j !== i && e.dot(d) < -0.999);
+    vals[i] = lo++; if (o >= 0) vals[o] = hi--;
+  });
+  if (t.zero) vals.forEach((v, i) => (vals[i] = v - 1));
+  const sym = rotations(V);
+
+  const pos = [], nor = [], uv = [], mats = [];
+  faces.forEach((f, fi) => {
+    const P = f.idx.map((i) => V[i]), n = f.n, c = f.c, k = P.length;
+    // axe « haut » du dessin : vers un sommet (triangles, pentagones), vers un bord (carrés), de la ceinture vers la pointe (d10)
+    let up, apex = 0;
+    if (t.shape === 'd10') { apex = P.reduce((b, p, i) => (p.distanceTo(c) > P[b].distanceTo(c) ? i : b), 0); up = P[apex].clone().sub(P[(apex + 2) % 4]); }
+    else if (k === 4) up = P[0].clone().add(P[1]).multiplyScalar(0.5).sub(c);
+    else up = P[0].clone().sub(c);
+    up.normalize();
+    const right = up.clone().cross(n);
+    const q = P.map((p) => { const d = p.clone().sub(c); return [d.dot(right), d.dot(up)]; });
+    const xs = q.map((a) => a[0]), ys = q.map((a) => a[1]);
+    const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2;
+    const m = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 2;
+    const toUV = ([x, y]) => [0.5 + (x - cx) / m * 0.48, 0.5 + (y - cy) / m * 0.48];
+    const U = q.map(toUV), C = toUV([0, 0]);
+    for (let i = 1; i < k - 1; i++) for (const j of [0, i, i + 1]) { pos.push(P[j].x, P[j].y, P[j].z); nor.push(n.x, n.y, n.z); uv.push(...U[j]); }
+    // ce qu'on écrit sur la face
+    let marks;
+    // d4 : le long de chaque arête, la valeur de la face voisine, pied du chiffre vers l'arête.
+    // Posé sur une face, les trois faces visibles montrent donc la même valeur en bas : celle de la face du dessous.
+    if (t.shape === 'd4') marks = f.idx.map((vi, j) => {
+      const vj = f.idx[(j + 1) % k], g = faces.findIndex((h, hi) => hi !== fi && h.idx.includes(vi) && h.idx.includes(vj));
+      const mid = [(U[j][0] + U[(j + 1) % k][0]) / 2, (U[j][1] + U[(j + 1) % k][1]) / 2];
+      return { text: String(vals[g]), at: [C[0] + (mid[0] - C[0]) * 0.5, C[1] + (mid[1] - C[1]) * 0.5], toward: C, scale: 0.7 };
+    });
+    else {
+      const v = vals[fi];
+      let at = C, scale = 1;
+      if (t.shape === 'd10') {
+        const s = [(U[(apex + 1) % 4][0] + U[(apex + 3) % 4][0]) / 2, (U[(apex + 1) % 4][1] + U[(apex + 3) % 4][1]) / 2];
+        at = [s[0] * 0.74 + U[apex][0] * 0.26, s[1] * 0.74 + U[apex][1] * 0.26]; scale = 0.8;
+      }
+      marks = [{ text: labelOf(t, v), at, scale, pips: t.pips ? v : 0, under: !t.tens && (v === 6 || v === 9) && t.n > 6 }];
+    }
+    mats.push(new THREE.MeshStandardMaterial({ map: faceTexture(t, U, C, marks, aniso), roughness: t.shape === 'd20' ? 0.25 : 0.32, metalness: 0.08 }));
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  let o = 0; faces.forEach((f, i) => { const c = (f.idx.length - 2) * 3; g.addGroup(o, c, i); o += c; });
+  const rest = faces[0].n.dot(faces[0].c); // hauteur du centre quand le dé est posé à plat sur une face
+  return { ...t, V, faces, read, vals, sym, g, mats, rest,
+    cverts: V.map((v) => new CANNON.Vec3(v.x, v.y, v.z)), cfaces: faces.map((f) => f.idx) };
+}
+
+function faceTexture(t, U, C, marks, aniso) {
+  const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const x = cv.getContext('2d'), px = ([u, v]) => [u * S, (1 - v) * S];
+  x.fillStyle = t.body; x.fillRect(0, 0, S, S);
+  const [gx, gy] = px(C), grd = x.createRadialGradient(gx, gy, 10, gx, gy, S * 0.6);
+  grd.addColorStop(0, 'rgba(255,255,255,.10)'); grd.addColorStop(1, 'rgba(0,0,0,.14)');
+  x.fillStyle = grd; x.fillRect(0, 0, S, S);
+  x.beginPath(); U.forEach((p, i) => (i ? x.lineTo : x.moveTo).apply(x, px(p))); x.closePath();
+  x.strokeStyle = t.edge; x.lineWidth = 7; x.lineJoin = 'round'; x.stroke();
+  // rayon du cercle inscrit (en pixels) autour du centre : donne la taille des chiffres
+  const P = U.map(px);
+  const inr = Math.min(...P.map((a, i) => { const b = P[(i + 1) % P.length], dx = b[0] - a[0], dy = b[1] - a[1]; return Math.abs((gx - a[0]) * dy - (gy - a[1]) * dx) / Math.hypot(dx, dy); }));
+  x.fillStyle = t.ink; x.textAlign = 'center'; x.textBaseline = 'middle';
+  for (const m of marks) {
+    const [lx, ly] = px(m.at);
+    if (m.pips) {
+      const g = inr * 0.52, r = inr * 0.17;
+      const L = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
+        5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] }[m.pips];
+      x.fillStyle = m.pips === 1 ? '#8c1c1c' : t.ink;
+      for (const [a, b] of L) { x.beginPath(); x.arc(lx + a * g, ly + b * g, m.pips === 1 ? r * 1.5 : r, 0, 7); x.fill(); }
+      continue;
+    }
+    const fs = (t.shape === 'd10' ? (m.text.length > 1 ? 54 : 70) : inr * (m.text.length > 1 ? 0.95 : 1.15)) * (t.shape === 'd10' ? 1 : m.scale);
+    x.save(); x.translate(lx, ly);
+    if (m.toward) { const [tx, ty] = px(m.toward); x.rotate(Math.atan2(tx - lx, -(ty - ly))); }
+    x.font = `900 ${Math.round(fs)}px Cinzel, Georgia, serif`;
+    x.fillText(m.text, 0, fs * 0.04);
+    if (m.under && t.shape === 'd10') { x.beginPath(); x.arc(fs * 0.42, fs * 0.3, fs * 0.08, 0, 7); x.fill(); }
+    else if (m.under) x.fillRect(-fs * 0.22, fs * 0.46, fs * 0.44, Math.max(4, fs * 0.08));
+    x.restore();
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = aniso;
+  return tex;
+}
+
+// ---------- Scène ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+stage.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.55;
+scene.add(new THREE.HemisphereLight(0xfff0d8, 0x2a160e, 0.8));
+const sun = new THREE.DirectionalLight(0xffe2b8, 2.4);
+sun.position.set(-6, 20, 7);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 50 });
+sun.shadow.bias = -0.0008;
+scene.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.ShadowMaterial({ opacity: 0.45 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
+scene.add(floor);
+
+const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 200);
+let bounds = { x: 6, zMin: -6, zMax: 6 };
+const draw = () => renderer.render(scene, camera);
+
+function layout() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  if (!w || !h) return;
+  renderer.setPixelRatio($('hd').checked ? Math.min(devicePixelRatio, 2) : 1);
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  // le plus petit côté de la table fait ~11 unités (un dé en fait ~2,4)
+  const d = 11 / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * Math.min(1, camera.aspect));
+  const tilt = THREE.MathUtils.degToRad(22);
+  camera.position.set(0, d * Math.cos(tilt), d * Math.sin(tilt));
+  camera.lookAt(0, 0, 0);
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  // bords visibles de la table, pour placer les murs invisibles
+  const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
+  const at = (nx, ny) => { ray.setFromCamera(new THREE.Vector2(nx, ny), camera); return ray.ray.intersectPlane(plane, hit).clone(); };
+  const bl = at(-1, -1), tl = at(-1, 1);
+  bounds = { x: Math.min(Math.abs(bl.x) - 1.2, 12), zMin: Math.max(tl.z + 1.2, -10), zMax: bl.z - 1.2 };
+  draw();
+}
+
+// ---------- Physique : tout le lancer est calculé d'avance, puis rejoué ----------
+const HZ = 60, SUB = 2, G = 55;
+function simulate(types) {
+  const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -G, 0) });
+  world.allowSleep = true;
+  const mDie = new CANNON.Material(), mFloor = new CANNON.Material(), mWall = new CANNON.Material();
+  world.addContactMaterial(new CANNON.ContactMaterial(mDie, mFloor, { friction: 0.35, restitution: 0.3 }));
+  world.addContactMaterial(new CANNON.ContactMaterial(mDie, mWall, { friction: 0, restitution: 0.55 }));
+  world.addContactMaterial(new CANNON.ContactMaterial(mDie, mDie, { friction: 0.01, restitution: 0.45 }));
+  const wall = (pos, rotY, mat, rotX = 0) => {
+    const b = new CANNON.Body({ mass: 0, shape: new CANNON.Plane(), material: mat });
+    b.position.set(...pos); b.quaternion.setFromEuler(rotX, rotY, 0); world.addBody(b);
+  };
+  wall([0, 0, 0], 0, mFloor, -Math.PI / 2);
+  wall([-bounds.x, 0, 0], Math.PI / 2, mWall);
+  wall([bounds.x, 0, 0], -Math.PI / 2, mWall);
+  wall([0, 0, bounds.zMin], 0, mWall);
+  wall([0, 0, bounds.zMax], Math.PI, mWall);
+
+  const side = Math.random() < 0.5 ? -1 : 1, hits = [], frames = [];
+  const bodies = types.map((t, i) => {
+    const b = new CANNON.Body({ mass: 1, material: mDie, shape: new CANNON.ConvexPolyhedron({ vertices: t.cverts, faces: t.cfaces.map((f) => [...f]) }),
+      linearDamping: 0.1, angularDamping: { d12: 0.1, d20: 0.12 }[t.shape] || 0.05, sleepSpeedLimit: 0.12, sleepTimeLimit: 0.3 });
+    // départ : en coin pour 1 ou 2 dés ; à partir de 3, répartis sur la largeur pour qu'ils ne s'entassent pas
+    // (rangées de 3, en escalier dans l'air : aucun dé ne touche un autre au départ)
+    const many = types.length > 2, col = i % 3, row = Math.floor(i / 3), cols = Math.min(3, types.length);
+    if (many) b.position.set(-bounds.x + 2 + (col + 0.5) * (2 * bounds.x - 4) / cols, 3 + col * 2 + row + Math.random() * 0.5, bounds.zMax - 2 - row * 2.6 - Math.random() * 0.4);
+    else b.position.set(side * Math.max(0, bounds.x - 1.8 - i * 2.4), 3 + Math.random() * 2 + i * 0.6, bounds.zMax - 2 - Math.random() * 0.5);
+    b.quaternion.setFromEuler(Math.random() * 6.3, Math.random() * 6.3, Math.random() * 6.3);
+    const sp = many ? 0.6 : 1;
+    b.velocity.set(many ? (Math.random() - 0.5) * 6 : -side * (8 + Math.random() * 6), 2 + Math.random() * 3, -sp * (7 + Math.random() * 6));
+    b.angularVelocity.set((Math.random() - 0.5) * 70, (Math.random() - 0.5) * 40, (Math.random() - 0.5) * 70);
+    let last = -10;
+    b.addEventListener('collide', (e) => {
+      const v = Math.abs(e.contact.getImpactVelocityAlongNormal());
+      if (v > 1.2 && frames.length - last > 3) { hits.push({ f: frames.length, v, die: e.body.mass > 0 }); last = frames.length; }
+    });
+    world.addBody(b);
+    return b;
+  });
+  const snap = () => frames.push(bodies.map((b) => [b.position.x, b.position.y, b.position.z, b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w]));
+  snap();
+  // direction de lecture la plus haute d'un dé ; « à plat » = face du dessus horizontale à 4° près
+  // et centre à la hauteur d'un dé posé sur la table (sinon il est cassé : penché contre un autre dé ou un mur)
+  const q = new THREE.Quaternion();
+  const reading = (b, i) => {
+    q.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
+    let best = 0, dot = -2;
+    types[i].read.forEach((n, f) => { const d = n.clone().applyQuaternion(q).y; if (d > dot) { dot = d; best = f; } });
+    return { face: best, flat: dot, y: b.position.y, ok: dot > 0.9975 && Math.abs(b.position.y - types[i].rest) < 0.06 };
+  };
+  let still = 0, slow = HZ * 3;
+  const knocks = [];
+  while (frames.length < HZ * 12) {
+    // après 3 s, on freine de plus en plus : un dé qui roule sans fin (d12, d20) finit par se poser
+    if (frames.length > slow) bodies.forEach((b) => { b.angularDamping = Math.min(0.45, b.angularDamping + 0.006); b.linearDamping = Math.min(0.6, b.linearDamping + 0.01); });
+    for (let s = 0; s < SUB; s++) world.step(1 / (HZ * SUB));
+    snap();
+    // arrêté = tous les dés presque immobiles pendant 6 images (plus tôt que le « sommeil » du moteur)
+    const calm = bodies.every((b) => b.sleepState === CANNON.Body.SLEEPING || (b.velocity.lengthSquared() < 0.01 && b.angularVelocity.lengthSquared() < 0.02));
+    if (!calm) { still = 0; continue; }
+    if (++still <= 6) continue;
+    // tout est arrêté et un dé est cassé : le joueur donnera un coup sur la table (la lecture attend son toucher ici),
+    // et tous les dés sautent ensemble, comme sur une vraie table
+    if (bodies.every((b, i) => reading(b, i).ok) || knocks.length >= 3) break;
+    knocks.push(frames.length - 1); still = 0; slow = frames.length + HZ;
+    bodies.forEach((b) => {
+      b.wakeUp(); b.angularDamping = 0.1; b.linearDamping = 0.1;
+      b.velocity.set((Math.random() - 0.5) * 7, 6 + Math.random() * 2, (Math.random() - 0.5) * 7);
+      b.angularVelocity.set((Math.random() - 0.5) * 16, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 16);
+    });
+  }
+  return { ...trim(frames, hits, knocks), landed: bodies.map(reading) };
+}
+// On retire les images où plus rien ne bouge (avant chaque coup et à la fin) : le résultat s'affiche dès l'arrêt visible.
+function trim(frames, hits, knocks) {
+  const moved = (a, b) => a.some((p, d) => { const e = b[d]; return Math.hypot(p[0] - e[0], p[1] - e[1], p[2] - e[2]) > 0.004 || Math.abs(p[3] - e[3]) + Math.abs(p[4] - e[4]) + Math.abs(p[5] - e[5]) + Math.abs(p[6] - e[6]) > 0.003; });
+  const out = [], map = [], nk = [];
+  let start = 0;
+  for (const end of [...knocks, frames.length - 1]) {
+    let last = end;
+    while (last > start && !moved(frames[last - 1], frames[last])) last--;
+    last = Math.min(end, last + 2);
+    for (let i = start; i <= end; i++) { if (i <= last) out.push(frames[i]); map[i] = out.length - 1; }
+    if (end !== frames.length - 1) { out[out.length - 1] = frames[end]; nk.push(out.length - 1); }
+    else out[out.length - 1] = frames[end];
+    start = end + 1;
+  }
+  return { frames: out, knocks: nk, hits: hits.map((h) => ({ ...h, f: map[Math.min(h.f, frames.length - 1)] })).filter((h, i, a) => !i || h.f !== a[i - 1].f) };
+}
+function throwDice(types) {
+  // On préfère un lancer où aucun dé ne casse (calcul refait, invisible pour le joueur) ;
+  // sinon on garde un lancer où le coup sur la table remet tout à plat.
+  // Le calcul s'arrête au bout d'environ 250 ms : on garde alors le lancer qui demande le moins de coups.
+  const t0 = performance.now();
+  let best = null, sim;
+  for (let k = 0; k < 8; k++) {
+    sim = simulate(types);
+    if (sim.landed.every((l) => l.ok)) {
+      if (!sim.knocks.length) return sim;
+      if (!best || sim.knocks.length < best.knocks.length) best = sim;
+    }
+    if (best && performance.now() - t0 > 250) break;
+  }
+  return best || sim;
+}
+// rotation de symétrie qui amène la valeur voulue là où la physique a posé la face du dessus
+function offsetFor(t, value, landedFace) {
+  const from = t.vals.indexOf(value), to = t.read[landedFace];
+  return t.sym.find((q) => t.read[from].clone().applyQuaternion(q).dot(to) > 0.999) || t.sym[0];
+}
+
+// ---------- Son (synthétisé, comme dans l'appli) ----------
+let actx = null, noise = null;
+function audio() {
+  if (!$('sound').checked) return null;
+  try {
+    actx ||= new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    if (!noise) {
+      noise = actx.createBuffer(1, Math.floor(actx.sampleRate * 0.1), actx.sampleRate);
+      const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    return actx;
+  } catch { return null; }
+}
+function knock(freq, len, vol) {
+  const a = audio(); if (!a) return;
+  const t = a.currentTime, src = a.createBufferSource(); src.buffer = noise;
+  src.playbackRate.value = 0.8 + Math.random() * 0.4;
+  const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = freq; bp.Q.value = 3 + Math.random() * 3;
+  const g = a.createGain();
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  src.connect(bp).connect(g).connect(a.destination); src.start(t, Math.random() * 0.05, len + 0.02);
+}
+const hitSound = (h) => {
+  const vol = Math.min(0.5, 0.04 + h.v / 40);
+  h.die ? knock(2600 + Math.random() * 1800, 0.03, vol * 0.8) : knock(900 + Math.random() * 900, 0.06, vol);
+};
+
+// ---------- Lecture du lancer ----------
+const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+function pose(sim, meshes, offsets, f) {
+  const i = Math.min(Math.floor(f), sim.frames.length - 1), j = Math.min(i + 1, sim.frames.length - 1), a = f - i;
+  meshes.forEach((m, d) => {
+    const s = sim.frames[i][d], e = sim.frames[j][d];
+    m.position.set(s[0] + (e[0] - s[0]) * a, s[1] + (e[1] - s[1]) * a, s[2] + (e[2] - s[2]) * a);
+    qa.set(s[3], s[4], s[5], s[6]); qb.set(e[3], e[4], e[5], e[6]);
+    m.quaternion.slerpQuaternions(qa, qb, a).multiply(offsets[d]);
+  });
+}
+// Le coup sur la table : le joueur touche la table, elle tremble, bruit sourd et vibration
+function waitKnock() {
+  const hint = $('hint'); hint.hidden = false;
+  return new Promise((go) => stage.addEventListener('pointerdown', () => {
+    hint.hidden = true;
+    stage.animate([{ transform: 'none' }, { transform: 'translate(-7px,5px)' }, { transform: 'translate(6px,-4px)' }, { transform: 'translate(-4px,2px)' }, { transform: 'translate(2px,-1px)' }, { transform: 'none' }], { duration: 280, easing: 'ease-out' });
+    knock(130, 0.22, 0.7); knock(420, 0.08, 0.35);
+    if (navigator.vibrate) try { navigator.vibrate(70); } catch {}
+    go();
+  }, { once: true }));
+}
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function play(sim, meshes, offsets) {
+  return new Promise((done) => {
+    if (reduced) { pose(sim, meshes, offsets, sim.frames.length - 1); draw(); return done(0); }
+    let t0 = 0, n = 0, h = 0, k = 0;
+    const tick = (now) => {
+      t0 ||= now;
+      const f = (now - t0) / 1000 * HZ;
+      if (k < sim.knocks.length && f >= sim.knocks[k]) {
+        // dé cassé : on attend que le joueur tape sur la table
+        pose(sim, meshes, offsets, sim.knocks[k]); draw();
+        return waitKnock().then(() => { t0 = performance.now() - sim.knocks[k++] / HZ * 1000; n = 0; requestAnimationFrame(tick); });
+      }
+      pose(sim, meshes, offsets, f); draw(); n++;
+      while (h < sim.hits.length && sim.hits[h].f <= f) hitSound(sim.hits[h++]);
+      if (f < sim.frames.length - 1) requestAnimationFrame(tick);
+      else done(n / ((now - t0) / 1000 || 1));
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
+// ---------- Règles du test (reprises de l'appli) ----------
+function rollResult(target, roll) {
+  const r = Math.min(100, Math.max(1, Math.round(roll)));
+  const tens = (n) => Math.floor(Math.min(n, 100) / 10);
+  let success = r <= target;
+  if (r <= 5) success = true;
+  if (r >= 96) success = false;
+  let sl = tens(target) - tens(r);
+  if (success && sl < 0) sl = 0;
+  if (!success && sl > 0) sl = 0;
+  if (r <= 5 && sl < 1) sl = 1;
+  const double = r < 100 && r % 11 === 0;
+  return { r, success, sl, critical: double && success, fumble: (double || r === 100) && !success };
+}
+
+// ---------- Lancer ----------
+const BUILT = {};
+let shown = [], busy = false;
+const rnd = (n) => 1 + Math.floor(Math.random() * n);
+function setBusy(b) { busy = b; document.querySelectorAll('#panel button').forEach((x) => (x.disabled = b)); }
+function place(list) {
+  shown.forEach((m) => scene.remove(m));
+  shown = list.map((t) => { const m = new THREE.Mesh(t.g, t.mats); m.castShadow = true; scene.add(m); return m; });
+  return shown;
+}
+
+async function roll(kind) {
+  if (busy) return;
+  setBusy(true); audio();
+  const res = $('result'); res.classList.remove('show');
+  let list, values, total;
+  if (kind === 'test' || kind === 'd100') {
+    const forced = Math.round(+$('forced').value);
+    total = forced >= 1 && forced <= 100 ? forced : rnd(100);
+    list = [BUILT.tens, BUILT.d10];
+    values = [Math.floor((total % 100) / 10), total % 10];
+  } else {
+    const t = BUILT[kind], n = +$('count').value || 1;
+    list = Array(n).fill(t);
+    const rolls = list.map(() => rnd(t.n));
+    values = rolls.map((r) => (t.zero ? r % 10 : r)); // d10 : le 10 est la face « 0 »
+    total = rolls;
+  }
+  const t0 = performance.now();
+  const sim = throwDice(list);
+  const simMs = performance.now() - t0;
+  const meshes = place(list);
+  const offsets = list.map((t, k) => offsetFor(t, values[k], sim.landed[k].face));
+  const fps = await play(sim, meshes, offsets);
+  if (navigator.vibrate) try { navigator.vibrate(30); } catch {}
+  knock(1000, 0.08, 0.3);
+
+  let html;
+  if (kind === 'test') {
+    const target = (+$('skill').value || 0) + (+$('diff').value || 0), r = rollResult(target, total);
+    const dr = `${r.sl > 0 ? '+' : r.sl < 0 ? '−' : '±'}${Math.abs(r.sl)} DR`;
+    html = `<b>${total}</b><div><span class="${r.success ? 'ok' : 'ko'}">${r.success ? 'Réussite' : 'Échec'} · ${dr}</span>${r.critical ? ' <span class="ok">Critique !</span>' : ''}${r.fumble ? ' <span class="ko">Maladresse !</span>' : ''}<small>Cible ${target} · dizaines ${labelOf(BUILT.tens, values[0])}, unités ${values[1]}</small></div>`;
+  } else if (kind === 'd100') {
+    html = `<b>${total}</b><div>d100<small>dizaines ${labelOf(BUILT.tens, values[0])}, unités ${values[1]}${total === 100 ? ' (00 + 0 = 100)' : ''}</small></div>`;
+  } else {
+    const sum = total.reduce((a, b) => a + b, 0);
+    html = `<b>${sum}</b><div>${total.length}${kind}<small>${total.length > 1 ? total.join(' + ') : kind === 'd10' && sum === 10 ? 'le 0 compte pour 10' : ''}</small></div>`;
+  }
+  res.innerHTML = html; res.classList.add('show');
+  $('perf').textContent = reduced ? 'Animation réduite (réglage du système)' : `Fluidité ≈ ${Math.round(fps)} images/s · calcul ${Math.round(simMs)} ms`;
+  setBusy(false);
+}
+
+// ---------- Démarrage ----------
+const ICONS = {
+  d4: '<path d="M12 3 22 20H2Z"/>', d6: '<rect x="4" y="4" width="16" height="16" rx="2"/>', d8: '<path d="M12 2 21 12 12 22 3 12Z"/>',
+  d10: '<path d="M12 2 21 10 12 22 3 10Z"/>', d12: '<path d="M12 2 21.5 9 18 20.5H6L2.5 9Z"/>', d20: '<path d="M12 2 21 7v10l-9 5-9-5V7Z"/>', d100: '<path d="M8 3 14 9 8 21 2 9Z M16 3 22 9 16 21 13 15"/>',
+};
+try {
+  await Promise.race([document.fonts.load('900 60px Cinzel'), new Promise((r) => setTimeout(r, 2000))]);
+  const aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  for (const k in TYPES) BUILT[k] = buildType(TYPES[k], aniso);
+  $('dice').insertAdjacentHTML('beforeend', ['d4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'].map((k) =>
+    `<button id="b-${k}" data-k="${k}" disabled aria-label="Lancer ${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">${ICONS[k]}</svg><span>${k}</span></button>`).join(''));
+  new ResizeObserver(() => { if (!busy) layout(); }).observe(stage);
+  layout();
+  // vitrine : un dé de chaque sorte déjà posé sur la table
+  const first = ['d4', 'd6', 'd8', 'd10', 'd12', 'd20'].map((k) => BUILT[k]);
+  const sim = throwDice(first);
+  pose(sim, place(first), first.map((t) => t.sym[0]), sim.frames.length - 1);
+  draw();
+  $('loading').remove();
+  setBusy(false);
+  $('go').addEventListener('click', () => roll('test'));
+  $('dice').addEventListener('click', (e) => { const b = e.target.closest('button[data-k]'); if (b) roll(b.dataset.k); });
+  $('shadows').addEventListener('change', (e) => { renderer.shadowMap.enabled = e.target.checked; sun.castShadow = e.target.checked; scene.traverse((o) => [].concat(o.material || []).forEach((m) => (m.needsUpdate = true))); draw(); });
+  $('hd').addEventListener('change', layout);
+} catch (e) { oops(e); }
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

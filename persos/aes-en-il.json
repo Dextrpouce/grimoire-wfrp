@@ -1,0 +1,789 @@
+{
+  "format": "whfrp4",
+  "version": 1,
+  "characters": {
+    "fvcn5unlmt3h": {
+      "id": "fvcn5unlmt3h",
+      "name": "Aes En Il",
+      "species": "Haut Elfe",
+      "className": "Érudits",
+      "age": "86",
+      "height": "1,94 m",
+      "hair": "Blond intense",
+      "eyes": "Turquoise",
+      "career": {
+        "name": "Sorcier",
+        "level": 2,
+        "path": "CC / Int / FM | Ag | I | Soc",
+        "levels": [
+          {
+            "title": "Apprenti sorcier",
+            "status": "Bronze 3",
+            "chars": [
+              "CC",
+              "Int",
+              "FM"
+            ],
+            "skills": [
+              "Corps à corps (Base)",
+              "Esquive",
+              "Focalisation (Aqshy)",
+              "Intuition",
+              "Langue (Magick)",
+              "Perception",
+              "Savoir (Magie)"
+            ],
+            "talents": [
+              "Harmonisation aethyrique",
+              "Lire/Écrire",
+              "Magie mineure",
+              "Seconde vue"
+            ]
+          },
+          {
+            "title": "Sorcier",
+            "status": "Argent 3",
+            "chars": [
+              "Ag"
+            ],
+            "skills": [
+              "Calme",
+              "Charme",
+              "Corps à corps (Arme d'hast)",
+              "Intimidation",
+              "Langue (Bataille)",
+              "Langue (Classique)",
+              "Ragot"
+            ],
+            "talents": [
+              "Magie des Arcanes (Toutes)"
+            ]
+          },
+          {
+            "title": "Maître sorcier",
+            "status": "Or 1",
+            "chars": [
+              "I"
+            ],
+            "skills": [],
+            "talents": []
+          },
+          {
+            "title": "Seigneur sorcier",
+            "status": "Or 2",
+            "chars": [
+              "Soc"
+            ],
+            "skills": [],
+            "talents": []
+          }
+        ]
+      },
+      "careerHistory": [],
+      "chars": {
+        "CC": {
+          "initial": 41,
+          "advances": 7,
+          "modifier": 0
+        },
+        "CT": {
+          "initial": 41,
+          "advances": 0,
+          "modifier": 0
+        },
+        "F": {
+          "initial": 37,
+          "advances": 0,
+          "modifier": 0
+        },
+        "E": {
+          "initial": 30,
+          "advances": 0,
+          "modifier": 0
+        },
+        "I": {
+          "initial": 55,
+          "advances": 0,
+          "modifier": 0
+        },
+        "Ag": {
+          "initial": 46,
+          "advances": 10,
+          "modifier": 0
+        },
+        "Dex": {
+          "initial": 40,
+          "advances": 0,
+          "modifier": 0
+        },
+        "Int": {
+          "initial": 45,
+          "advances": 10,
+          "modifier": 0
+        },
+        "FM": {
+          "initial": 45,
+          "advances": 10,
+          "modifier": 0
+        },
+        "Soc": {
+          "initial": 26,
+          "advances": 0,
+          "modifier": 0
+        }
+      },
+      "skills": [
+        {
+          "id": "3zi0df8mugdv",
+          "name": "Art",
+          "spec": "",
+          "char": "Dex",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "uguxdsuaugdv",
+          "name": "Athlétisme",
+          "spec": "",
+          "char": "Ag",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "c9esuo7yugdv",
+          "name": "Calme",
+          "spec": "",
+          "char": "FM",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "83sek55mugdv",
+          "name": "Charme",
+          "spec": "",
+          "char": "Soc",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "vv3njuaeugdv",
+          "name": "Chevaucher",
+          "spec": "",
+          "char": "Ag",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "9dghek18ugdv",
+          "name": "Commandement",
+          "spec": "",
+          "char": "Soc",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "49spkce0ugdv",
+          "name": "Conduite d'attelage",
+          "spec": "",
+          "char": "Ag",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "2tgxrki7ugdv",
+          "name": "Corps à corps (base)",
+          "spec": "",
+          "char": "CC",
+          "advances": 10,
+          "basic": true
+        },
+        {
+          "id": "fy1odunxugdv",
+          "name": "Discrétion",
+          "spec": "",
+          "char": "Ag",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "q3jfv21fugdv",
+          "name": "Divertissement",
+          "spec": "",
+          "char": "Soc",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "m2exqghbugdv",
+          "name": "Emprise animaux",
+          "spec": "",
+          "char": "FM",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "lbw6skhvugdv",
+          "name": "Escalade",
+          "spec": "",
+          "char": "F",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "h4afy4hougdv",
+          "name": "Esquive",
+          "spec": "",
+          "char": "Ag",
+          "advances": 10,
+          "basic": true
+        },
+        {
+          "id": "htszfojsugdv",
+          "name": "Intimidation",
+          "spec": "",
+          "char": "F",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "o10ypeopugdv",
+          "name": "Intuition",
+          "spec": "",
+          "char": "I",
+          "advances": 10,
+          "basic": true
+        },
+        {
+          "id": "oxmprqa9ugdv",
+          "name": "Marchandage",
+          "spec": "",
+          "char": "Soc",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "8odrg5jsugdv",
+          "name": "Navigation",
+          "spec": "",
+          "char": "I",
+          "advances": 3,
+          "basic": true
+        },
+        {
+          "id": "t1do4214ugdv",
+          "name": "Pari",
+          "spec": "",
+          "char": "Int",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "vzkur9hyugdv",
+          "name": "Perception",
+          "spec": "",
+          "char": "I",
+          "advances": 10,
+          "basic": true
+        },
+        {
+          "id": "34h47h40ugdv",
+          "name": "Ragot",
+          "spec": "",
+          "char": "Soc",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "xa4fsdnxugdv",
+          "name": "Ramer",
+          "spec": "",
+          "char": "F",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "0v6rmiblugdv",
+          "name": "Résistance",
+          "spec": "",
+          "char": "E",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "t02xnazaugdv",
+          "name": "Résistance à l'alcool",
+          "spec": "",
+          "char": "E",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "oxtw85krugdv",
+          "name": "Subornation",
+          "spec": "",
+          "char": "Soc",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "tmv4uqlvugdv",
+          "name": "Survie en extérieur",
+          "spec": "",
+          "char": "Int",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "jidcv8kougdw",
+          "name": "Évaluation",
+          "spec": "",
+          "char": "Int",
+          "advances": 5,
+          "basic": false
+        },
+        {
+          "id": "5lrijczougdw",
+          "name": "Langue",
+          "spec": "Eltharin",
+          "char": "Int",
+          "advances": 5,
+          "basic": false
+        },
+        {
+          "id": "vexlyrhcugdw",
+          "name": "Musicien",
+          "spec": "Lyre",
+          "char": "Dex",
+          "advances": 3,
+          "basic": false
+        },
+        {
+          "id": "09yppcyzugdw",
+          "name": "Natation",
+          "spec": "",
+          "char": "F",
+          "advances": 3,
+          "basic": false
+        },
+        {
+          "id": "ga5igcn7ugdv",
+          "name": "Corps à corps",
+          "spec": "Arme d'hast",
+          "char": "CC",
+          "advances": 10,
+          "basic": false
+        },
+        {
+          "id": "9w146pn3ugdw",
+          "name": "Focalisation",
+          "spec": "Aqshy",
+          "char": "FM",
+          "advances": 10,
+          "basic": false
+        },
+        {
+          "id": "15p0w6shugdw",
+          "name": "Langue",
+          "spec": "Magick",
+          "char": "Int",
+          "advances": 10,
+          "basic": false
+        },
+        {
+          "id": "qf9qvzj8ugdw",
+          "name": "Savoir",
+          "spec": "Magie",
+          "char": "Int",
+          "advances": 10,
+          "basic": false
+        },
+        {
+          "id": "ocw96biuugdw",
+          "name": "Langue",
+          "spec": "Bataille",
+          "char": "Int",
+          "advances": 0,
+          "basic": false
+        },
+        {
+          "id": "asdfptmsugdw",
+          "name": "Langue",
+          "spec": "Classique",
+          "char": "Int",
+          "advances": 0,
+          "basic": false
+        }
+      ],
+      "talents": [
+        {
+          "name": "Lire/Écrire",
+          "times": 1,
+          "desc": ""
+        },
+        {
+          "name": "Perspicace",
+          "times": 1,
+          "desc": "+5 Int"
+        },
+        {
+          "name": "Sens aiguisé (Vue)",
+          "times": 1,
+          "desc": ""
+        },
+        {
+          "name": "Seconde vue",
+          "times": 1,
+          "desc": ""
+        },
+        {
+          "name": "Vision nocturne",
+          "times": 1,
+          "desc": "20 m en lumière faible"
+        },
+        {
+          "name": "Harmonisation aethyrique",
+          "times": 1,
+          "desc": "Sur un test de Focalisation, pas d'Incantation ; impossible sur un double"
+        },
+        {
+          "name": "Magie des Arcanes (Feu)",
+          "times": 1,
+          "desc": "5 sorts mémorisables. Domaines notés sur la fiche : feu + bête + vie"
+        }
+      ],
+      "xp": {
+        "total": 2220,
+        "spent": 1985
+      },
+      "xpLog": [],
+      "fate": {
+        "fate": 3,
+        "fortune": 1,
+        "resilience": 0,
+        "resolve": 0,
+        "motivation": "Savoir"
+      },
+      "health": {
+        "wounds": null,
+        "woundsExtra": 0,
+        "advantage": 0,
+        "conditions": {},
+        "criticals": []
+      },
+      "corruption": 2,
+      "sin": 0,
+      "mutations": "",
+      "psychology": "",
+      "weapons": [
+        {
+          "name": "Dague",
+          "group": "Base",
+          "enc": 0,
+          "reach": "Très courte",
+          "damage": "BF+2",
+          "qualities": "",
+          "skillId": null,
+          "magicOff": true
+        },
+        {
+          "name": "Bâton de combat",
+          "group": "Arme d'hast",
+          "enc": 2,
+          "reach": "Longue",
+          "damage": "BF+4",
+          "qualities": "Défensive, Assommante",
+          "skillId": "ga5igcn7ugdv",
+          "magicOff": true
+        },
+        {
+          "name": "Bâton décoré (magique)",
+          "group": "Arme d'hast",
+          "enc": 2,
+          "reach": "Longue",
+          "damage": "BF+4",
+          "qualities": "Magique",
+          "skillId": "ga5igcn7ugdv",
+          "effects": [
+            {
+              "target": "Focalisation",
+              "value": 10
+            }
+          ]
+        }
+      ],
+      "armour": [],
+      "items": [
+        {
+          "name": "Vêtements",
+          "qty": 1,
+          "enc": 0,
+          "notes": ""
+        },
+        {
+          "name": "Capuche",
+          "qty": 1,
+          "enc": 0,
+          "notes": ""
+        },
+        {
+          "name": "Bourse",
+          "qty": 1,
+          "enc": 0,
+          "notes": ""
+        },
+        {
+          "name": "Trousse d'écriture",
+          "qty": 1,
+          "enc": 0,
+          "notes": "7 feuilles de parchemin"
+        },
+        {
+          "name": "Grimoire",
+          "qty": 1,
+          "enc": 0,
+          "notes": ""
+        },
+        {
+          "name": "Grimoire de magie noire",
+          "qty": 1,
+          "enc": 0,
+          "notes": ""
+        },
+        {
+          "name": "Livre de nécromancie",
+          "qty": 1,
+          "enc": 0,
+          "notes": ""
+        },
+        {
+          "name": "Potion de soins",
+          "qty": 2,
+          "enc": 0,
+          "notes": "1d6+1"
+        },
+        {
+          "name": "Potion anti-hémorragie",
+          "qty": 2,
+          "enc": 0,
+          "notes": ""
+        },
+        {
+          "name": "Stimulant",
+          "qty": 1,
+          "enc": 0,
+          "notes": ""
+        },
+        {
+          "name": "Grimoire : Lance d'ambre",
+          "qty": 1,
+          "enc": 0,
+          "notes": ""
+        },
+        {
+          "name": "Grimoire : Régénération",
+          "qty": 1,
+          "enc": 0,
+          "notes": ""
+        },
+        {
+          "name": "Grimoire : Filet d'Amyntok",
+          "qty": 1,
+          "enc": 0,
+          "notes": ""
+        },
+        {
+          "name": "Grimoire : Plume de plomb",
+          "qty": 1,
+          "enc": 0,
+          "notes": ""
+        },
+        {
+          "name": "Grimoire : Poussée (Ombre)",
+          "qty": 1,
+          "enc": 0,
+          "notes": ""
+        },
+        {
+          "name": "Grimoire : Miasme mystifiant",
+          "qty": 1,
+          "enc": 0,
+          "notes": ""
+        }
+      ],
+      "money": {
+        "co": 19,
+        "pa": 18,
+        "sc": 10
+      },
+      "encExtra": 0,
+      "moveOverride": "",
+      "spells": [
+        {
+          "name": "Alerte",
+          "lore": "Magie mineure",
+          "cn": "0",
+          "range": "1 mètre",
+          "target": "Spécial",
+          "duration": "1 heure",
+          "effect": "Détecte si un objet est empoisonné ou piégé.",
+          "learned": false
+        },
+        {
+          "name": "Fléchette",
+          "lore": "Magie mineure",
+          "cn": "0",
+          "range": "FM mètres",
+          "target": "1",
+          "duration": "Instantanée",
+          "effect": "Projectile magique ; dégâts : BFM (noté sur la fiche).",
+          "learned": false
+        },
+        {
+          "name": "Cautériser",
+          "lore": "Feu",
+          "cn": "4",
+          "range": "Contact",
+          "target": "1",
+          "duration": "Instantanée",
+          "effect": "Soigne 1d10 Blessures et retire les états Hémorragique ; ces blessures ne s'infectent pas. Cible sans Magie des Arcanes (Feu) : test de Calme Intermédiaire (+0) ou elle hurle de douleur.",
+          "learned": false
+        },
+        {
+          "name": "Mur de feu",
+          "lore": "Feu",
+          "cn": "6",
+          "range": "FM mètres",
+          "target": "ZdE (spécial)",
+          "duration": "Bonus de FM rounds",
+          "effect": "Mur de flammes long de BFM mètres (plus long avec les DR). Qui le traverse gagne 1 état En flammes et subit des dégâts égaux au BFM (projectile magique).",
+          "learned": true,
+          "fx": true
+        },
+        {
+          "name": "Armure aethyrique",
+          "lore": "Arcanes",
+          "cn": "2",
+          "range": "Vous",
+          "target": "Vous",
+          "duration": "Bonus de FM rounds +",
+          "effect": "+1 PA à toutes les localisations.",
+          "learned": false
+        },
+        {
+          "name": "Explosion",
+          "lore": "Magie noire",
+          "cn": "4",
+          "range": "FM mètres",
+          "target": "ZdE (Bonus de FM mètres)",
+          "duration": "Instantanée",
+          "effect": "Onde de choc : projectile magique +3 sur tous ceux dans la zone.",
+          "learned": true
+        },
+        {
+          "name": "Lance d'ambre",
+          "lore": "Bête",
+          "cn": "8",
+          "range": "FM mètres",
+          "target": "Spécial",
+          "duration": "Instantanée",
+          "effect": "Lance en ligne droite, projectile magique +12, ignore les PA de cuir et de fourrure ; +1 Hémorragique ; continue sur les cibles suivantes avec −1 dégât à chaque fois.",
+          "learned": true
+        },
+        {
+          "name": "Régénération",
+          "lore": "Vie",
+          "cn": "6",
+          "range": "Contact",
+          "target": "1",
+          "duration": "Bonus de FM rounds",
+          "effect": "La cible gagne le trait Régénération (1d10).",
+          "learned": true
+        },
+        {
+          "name": "Filet d'Amyntok",
+          "lore": "Lumière",
+          "cn": "",
+          "range": "Bonus d'Int mètres",
+          "target": "1",
+          "duration": "Bonus d'Int rounds",
+          "effect": "Voir le livre (grimoire dans le sac).",
+          "learned": false
+        },
+        {
+          "name": "Plume de plomb",
+          "lore": "Métal",
+          "cn": "5",
+          "range": "FM mètres",
+          "target": "ZdE (Bonus de FM mètres)",
+          "duration": "Bonus de FM rounds",
+          "effect": "Alourdit l'équipement des cibles dans la zone. Voir le livre (grimoire dans le sac).",
+          "learned": false
+        },
+        {
+          "name": "Poussée",
+          "lore": "Ombre",
+          "cn": "6",
+          "range": "Vous",
+          "target": "Vous",
+          "duration": "Instantanée",
+          "effect": "Repousse les créatures proches (BFM mètres) ; dégâts si elles heurtent un obstacle. Voir le livre (grimoire dans le sac).",
+          "learned": false
+        },
+        {
+          "name": "Miasme mystifiant",
+          "lore": "Ombre",
+          "cn": "6",
+          "range": "FM mètres",
+          "target": "ZdE (Bonus de FM mètres)",
+          "duration": "Bonus de FM rounds",
+          "effect": "Brouillard qui désoriente ceux qui s'y trouvent. Voir le livre (grimoire dans le sac).",
+          "learned": false
+        },
+        {
+          "name": "Effrayant",
+          "lore": "Magie noire",
+          "cn": "3",
+          "range": "Vous",
+          "target": "Vous",
+          "duration": "Bonus de FM rounds",
+          "effect": "Gagne Peur 1 (+1 par +3 DR). Voir le livre.",
+          "learned": false
+        },
+        {
+          "name": "Vision dans l'obscurité",
+          "lore": "Magie noire",
+          "cn": "1",
+          "range": "Vous",
+          "target": "Vous",
+          "duration": "Bonus de FM rounds",
+          "effect": "Gagne le trait Infravision.",
+          "learned": false
+        },
+        {
+          "name": "Sang corrosif",
+          "lore": "Magie noire",
+          "cn": "4",
+          "range": "Vous",
+          "target": "Vous",
+          "duration": "Bonus de FM rounds",
+          "effect": "Gagne le trait Sang corrosif : qui te blesse au contact en subit les éclaboussures. Voir le livre.",
+          "learned": false
+        }
+      ],
+      "activeSpells": [],
+      "ambitions": {
+        "short": "Progresser en tant que sorcier",
+        "long": "Maîtriser les 8 vents"
+      },
+      "party": {
+        "name": "",
+        "short": "",
+        "long": "",
+        "members": ""
+      },
+      "notes": "Importé de la fiche papier (WH fantasy, fév. 2026).\nFocalisation 65, 75 avec le bâton (+10).\nSeuil de corruption 8 (BE + BFM).",
+      "updatedAt": 1797461155525,
+      "magicTab": "on"
+    }
+  }
+}

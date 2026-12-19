@@ -1,0 +1,1107 @@
+{
+  "format": "whfrp4",
+  "version": 1,
+  "characters": {
+    "xsm5hr11kadv": {
+      "id": "xsm5hr11kadv",
+      "name": "Dieter Vogel",
+      "species": "Humain",
+      "className": "Ruraux",
+      "age": "21",
+      "height": "1m79",
+      "hair": "Brun clair",
+      "eyes": "Gris",
+      "career": {
+        "name": "Chasseur",
+        "level": 2,
+        "path": "Traqueur → Chasseur → Pisteur → Maître Chasseur",
+        "levels": [
+          {
+            "title": "Traqueur",
+            "status": "Bronze 2",
+            "chars": [
+              "F",
+              "E",
+              "Dex"
+            ],
+            "skills": [
+              "Emprise animaux",
+              "Escalade",
+              "Pose de pièges",
+              "Perception",
+              "Projectiles (Fronde)",
+              "Résistance",
+              "Savoir (Bêtes)",
+              "Survie en extérieur"
+            ],
+            "talents": [
+              "Bon marcheur (au choix)",
+              "Dur à cuire",
+              "Nomade",
+              "Trappeur"
+            ]
+          },
+          {
+            "title": "Chasseur",
+            "status": "Bronze 4",
+            "chars": [
+              "CT"
+            ],
+            "skills": [
+              "Calme",
+              "Corps à corps (Base)",
+              "Discrétion (Rurale)",
+              "Intuition",
+              "Projectiles (Arc)",
+              "Signes secrets (Chasseurs)"
+            ],
+            "talents": [
+              "Œil du chasseur",
+              "Tireur de précision",
+              "Tir précis",
+              "Tir rapide"
+            ]
+          },
+          {
+            "title": "Pisteur",
+            "status": "Argent 1",
+            "chars": [
+              "I"
+            ],
+            "skills": [
+              "Chevaucher (Cheval)",
+              "Natation",
+              "Navigation",
+              "Pistage"
+            ],
+            "talents": [
+              "Sans peur (Animaux)",
+              "Sens aiguisé (au choix)",
+              "Tireur d'élite",
+              "Tir mortel"
+            ]
+          },
+          {
+            "title": "Maître Chasseur",
+            "status": "Argent 3",
+            "chars": [
+              "Int"
+            ],
+            "skills": [
+              "Dressage (au choix)",
+              "Soins aux animaux"
+            ],
+            "talents": [
+              "Robuste",
+              "Sans peur (Monstres)",
+              "Tir sûr",
+              "Tireur embusqué"
+            ]
+          }
+        ]
+      },
+      "careerHistory": [],
+      "chars": {
+        "CC": {
+          "initial": 26,
+          "advances": 0,
+          "modifier": 0
+        },
+        "CT": {
+          "initial": 37,
+          "advances": 10,
+          "modifier": 0
+        },
+        "F": {
+          "initial": 32,
+          "advances": 10,
+          "modifier": 0
+        },
+        "E": {
+          "initial": 32,
+          "advances": 10,
+          "modifier": 0
+        },
+        "I": {
+          "initial": 36,
+          "advances": 0,
+          "modifier": 0
+        },
+        "Ag": {
+          "initial": 36,
+          "advances": 0,
+          "modifier": 0
+        },
+        "Dex": {
+          "initial": 27,
+          "advances": 10,
+          "modifier": 0
+        },
+        "Int": {
+          "initial": 32,
+          "advances": 0,
+          "modifier": 0
+        },
+        "FM": {
+          "initial": 35,
+          "advances": 0,
+          "modifier": 0
+        },
+        "Soc": {
+          "initial": 24,
+          "advances": 0,
+          "modifier": 0
+        }
+      },
+      "skills": [
+        {
+          "id": "hbfl88ckkbv4",
+          "name": "Art",
+          "spec": "",
+          "char": "Dex",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "drhkdxhjppth",
+          "name": "Athlétisme",
+          "spec": "",
+          "char": "Ag",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "5hb6xm5smc8q",
+          "name": "Calme",
+          "spec": "",
+          "char": "FM",
+          "advances": 7,
+          "basic": true
+        },
+        {
+          "id": "8qgbrnoj98s3",
+          "name": "Charme",
+          "spec": "",
+          "char": "Soc",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "36xtavygbsma",
+          "name": "Chevaucher",
+          "spec": "",
+          "char": "Ag",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "eh2927j736qj",
+          "name": "Commandement",
+          "spec": "",
+          "char": "Soc",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "t9wruz0e4vgo",
+          "name": "Conduite d'attelage",
+          "spec": "",
+          "char": "Ag",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "hhgnpqu2zoad",
+          "name": "Corps à corps (base)",
+          "spec": "",
+          "char": "CC",
+          "advances": 10,
+          "basic": true
+        },
+        {
+          "id": "iqccwiuzgzz0",
+          "name": "Discrétion",
+          "spec": "Rurale",
+          "char": "Ag",
+          "advances": 10,
+          "basic": true
+        },
+        {
+          "id": "olt7f3n6762d",
+          "name": "Divertissement",
+          "spec": "",
+          "char": "Soc",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "spommha593al",
+          "name": "Emprise animaux",
+          "spec": "",
+          "char": "FM",
+          "advances": 10,
+          "basic": true
+        },
+        {
+          "id": "uhymgqvfp8qn",
+          "name": "Escalade",
+          "spec": "",
+          "char": "F",
+          "advances": 5,
+          "basic": true
+        },
+        {
+          "id": "y4i9shw81pt9",
+          "name": "Esquive",
+          "spec": "",
+          "char": "Ag",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "l0cmcjvi73xn",
+          "name": "Intimidation",
+          "spec": "",
+          "char": "F",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "lia574620ciq",
+          "name": "Intuition",
+          "spec": "",
+          "char": "I",
+          "advances": 6,
+          "basic": true
+        },
+        {
+          "id": "h1vrmu8iuc7p",
+          "name": "Marchandage",
+          "spec": "",
+          "char": "Soc",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "j042itl04hum",
+          "name": "Navigation",
+          "spec": "",
+          "char": "I",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "q4ovaqu3ix41",
+          "name": "Pari",
+          "spec": "",
+          "char": "Int",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "cs1j6r363c78",
+          "name": "Perception",
+          "spec": "",
+          "char": "I",
+          "advances": 10,
+          "basic": true
+        },
+        {
+          "id": "oxcvuzrt1yh2",
+          "name": "Ragot",
+          "spec": "",
+          "char": "Soc",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "8ngwcujxqlmh",
+          "name": "Ramer",
+          "spec": "",
+          "char": "F",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "pb7t318bl3j6",
+          "name": "Résistance",
+          "spec": "",
+          "char": "E",
+          "advances": 7,
+          "basic": true
+        },
+        {
+          "id": "dcow4lhj5dk9",
+          "name": "Résistance à l'alcool",
+          "spec": "",
+          "char": "E",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "j748831cy40w",
+          "name": "Subornation",
+          "spec": "",
+          "char": "Soc",
+          "advances": 0,
+          "basic": true
+        },
+        {
+          "id": "ozx2i586kfyx",
+          "name": "Survie en extérieur",
+          "spec": "",
+          "char": "Int",
+          "advances": 7,
+          "basic": true
+        },
+        {
+          "id": "qsv3eutbd9gw",
+          "name": "Projectiles",
+          "spec": "Arc",
+          "char": "CT",
+          "advances": 10,
+          "basic": false
+        },
+        {
+          "id": "m1goni9i168k",
+          "name": "Projectiles",
+          "spec": "Fronde",
+          "char": "CT",
+          "advances": 5,
+          "basic": false
+        },
+        {
+          "id": "nikas7epgxt5",
+          "name": "Pose de pièges",
+          "spec": "",
+          "char": "Dex",
+          "advances": 5,
+          "basic": false
+        },
+        {
+          "id": "x80jjv5srevk",
+          "name": "Savoir",
+          "spec": "Bêtes",
+          "char": "Int",
+          "advances": 5,
+          "basic": false
+        },
+        {
+          "id": "bfrqn6sh5cm8",
+          "name": "Savoir",
+          "spec": "Reikland",
+          "char": "Int",
+          "advances": 3,
+          "basic": false
+        },
+        {
+          "id": "9j714o4hrv6f",
+          "name": "Signes secrets",
+          "spec": "Chasseurs",
+          "char": "Int",
+          "advances": 5,
+          "basic": false
+        },
+        {
+          "id": "twhi8w2m3www",
+          "name": "Soins aux animaux",
+          "spec": "",
+          "char": "Int",
+          "advances": 5,
+          "basic": false
+        },
+        {
+          "id": "6brpvc4919r0",
+          "name": "Langue",
+          "spec": "Bretonnien",
+          "char": "Int",
+          "advances": 3,
+          "basic": false
+        },
+        {
+          "id": "evwkbsbn1097",
+          "name": "Escamotage",
+          "spec": "",
+          "char": "Dex",
+          "advances": 5,
+          "basic": false
+        }
+      ],
+      "talents": [
+        {
+          "name": "Perspicace",
+          "times": 1,
+          "desc": "+5 Int"
+        },
+        {
+          "name": "Destinée",
+          "times": 1,
+          "desc": "XP si mort sur l'eau"
+        },
+        {
+          "name": "Âme pure",
+          "times": 1,
+          "desc": "Résistance aux mutations"
+        },
+        {
+          "name": "Linguistique",
+          "times": 1,
+          "desc": "1 mois pour apprendre une langue"
+        },
+        {
+          "name": "Fuyez !",
+          "times": 1,
+          "desc": "+1 Mouvement pour fuir"
+        },
+        {
+          "name": "Nomade",
+          "times": 1,
+          "desc": "Discrétion réussie en milieu rural"
+        },
+        {
+          "name": "Tireur de précision",
+          "times": 1,
+          "desc": "+5 CT"
+        },
+        {
+          "name": "Tir précis",
+          "times": 1,
+          "desc": "Ajoute +1 dégât supplémentaire par niveau à toutes vos attaques avec des armes à distance."
+        }
+      ],
+      "xp": {
+        "total": 2105,
+        "spent": 2100
+      },
+      "xpLog": [
+        {
+          "id": "7rg1atmp78du",
+          "date": 1797380933682,
+          "kind": "spend",
+          "amount": 15,
+          "label": "Calme +1 (→ 42)",
+          "undo": {
+            "type": "skill",
+            "id": "5hb6xm5smc8q"
+          }
+        },
+        {
+          "id": "mzoqnfig77k0",
+          "date": 1797380932608,
+          "kind": "spend",
+          "amount": 15,
+          "label": "Calme +1 (→ 41)",
+          "undo": {
+            "type": "skill",
+            "id": "5hb6xm5smc8q"
+          }
+        },
+        {
+          "id": "7sbi2bd1663d",
+          "date": 1797380884057,
+          "kind": "spend",
+          "amount": 200,
+          "label": "Talent Tir précis",
+          "undo": {
+            "type": "talent",
+            "name": "Tir précis"
+          }
+        },
+        {
+          "id": "3idjd21to4lm",
+          "date": 1797378362698,
+          "kind": "spend",
+          "amount": 15,
+          "label": "Escalade +1 (→ 48)",
+          "undo": {
+            "type": "skill",
+            "id": "uhymgqvfp8qn"
+          },
+          "undone": true
+        },
+        {
+          "id": "9c4a7mednqob",
+          "date": 1797378344651,
+          "kind": "spend",
+          "amount": 100,
+          "label": "Talent Tir rapide",
+          "undo": {
+            "type": "talent",
+            "name": "Tir rapide"
+          },
+          "undone": true
+        },
+        {
+          "id": "kb59tqd7bv0l",
+          "date": 1797377790405,
+          "kind": "spend",
+          "amount": 15,
+          "label": "Résistance +1 (→ 52)",
+          "undo": {
+            "type": "skill",
+            "id": "pb7t318bl3j6"
+          },
+          "undone": true
+        },
+        {
+          "id": "kjb31p1ubuou",
+          "date": 1797377789982,
+          "kind": "spend",
+          "amount": 15,
+          "label": "Résistance +1 (→ 51)",
+          "undo": {
+            "type": "skill",
+            "id": "pb7t318bl3j6"
+          },
+          "undone": true
+        },
+        {
+          "id": "oxt0u44obubt",
+          "date": 1797377789513,
+          "kind": "spend",
+          "amount": 15,
+          "label": "Résistance +1 (→ 50)",
+          "undo": {
+            "type": "skill",
+            "id": "pb7t318bl3j6"
+          },
+          "undone": true
+        },
+        {
+          "id": "f39rw5x9b97i",
+          "date": 1797377762142,
+          "kind": "spend",
+          "amount": 15,
+          "label": "Calme +1 (→ 45)",
+          "undo": {
+            "type": "skill",
+            "id": "5hb6xm5smc8q"
+          },
+          "undone": true
+        },
+        {
+          "id": "wqfmv1pob91w",
+          "date": 1797377761940,
+          "kind": "spend",
+          "amount": 15,
+          "label": "Calme +1 (→ 44)",
+          "undo": {
+            "type": "skill",
+            "id": "5hb6xm5smc8q"
+          },
+          "undone": true
+        },
+        {
+          "id": "xvx19jrpb8t1",
+          "date": 1797377761621,
+          "kind": "spend",
+          "amount": 15,
+          "label": "Calme +1 (→ 43)",
+          "undo": {
+            "type": "skill",
+            "id": "5hb6xm5smc8q"
+          },
+          "undone": true
+        },
+        {
+          "id": "osdsr466b8gs",
+          "date": 1797377761180,
+          "kind": "spend",
+          "amount": 15,
+          "label": "Calme +1 (→ 42)",
+          "undo": {
+            "type": "skill",
+            "id": "5hb6xm5smc8q"
+          },
+          "undone": true
+        },
+        {
+          "id": "87gj6nstb7wq",
+          "date": 1797377760458,
+          "kind": "spend",
+          "amount": 15,
+          "label": "Calme +1 (→ 41)",
+          "undo": {
+            "type": "skill",
+            "id": "5hb6xm5smc8q"
+          },
+          "undone": true
+        },
+        {
+          "id": "ksf3cmcu0scr",
+          "date": 1797281535627,
+          "kind": "gain",
+          "amount": 230,
+          "label": "Gain d'expérience",
+          "undo": {
+            "type": "gain"
+          }
+        },
+        {
+          "id": "c3cow4md0j3y",
+          "date": 1797281523646,
+          "kind": "gain",
+          "amount": 280,
+          "label": "Gain d'expérience",
+          "undo": {
+            "type": "gain"
+          },
+          "undone": true
+        },
+        {
+          "id": "3168lolgvytr",
+          "date": 1797267873807,
+          "kind": "spend",
+          "amount": 15,
+          "label": "Résistance +1 (→ 49)",
+          "undo": {
+            "type": "skill",
+            "id": "pb7t318bl3j6"
+          }
+        },
+        {
+          "id": "1na0qfugv4zt",
+          "date": 1797267835145,
+          "kind": "spend",
+          "amount": 30,
+          "label": "Dex +1 (→ 37)",
+          "undo": {
+            "type": "char",
+            "key": "Dex"
+          }
+        },
+        {
+          "id": "2ud5q22lv4zt",
+          "date": 1797267835145,
+          "kind": "spend",
+          "amount": 30,
+          "label": "Dex +1 (→ 36)",
+          "undo": {
+            "type": "char",
+            "key": "Dex"
+          }
+        },
+        {
+          "id": "6e17a2d8v4zt",
+          "date": 1797267835145,
+          "kind": "spend",
+          "amount": 30,
+          "label": "Dex +1 (→ 35)",
+          "undo": {
+            "type": "char",
+            "key": "Dex"
+          }
+        },
+        {
+          "id": "u49w9p2lv4zt",
+          "date": 1797267835145,
+          "kind": "spend",
+          "amount": 30,
+          "label": "Dex +1 (→ 34)",
+          "undo": {
+            "type": "char",
+            "key": "Dex"
+          }
+        },
+        {
+          "id": "vymykn0qsdo4",
+          "date": 1797267706420,
+          "kind": "gain",
+          "amount": 130,
+          "label": "Séance sans feuille",
+          "undo": {
+            "type": "gain"
+          }
+        },
+        {
+          "id": "a1tl234ppjnm",
+          "date": 1797121447618,
+          "kind": "spend",
+          "amount": 15,
+          "label": "Survie en extérieur +1 (→ 44)",
+          "undo": {
+            "type": "skill",
+            "id": "ozx2i586kfyx"
+          }
+        },
+        {
+          "id": "eadj396anafl",
+          "date": 1797121342353,
+          "kind": "spend",
+          "amount": 15,
+          "label": "Corps à corps (base) +1 (→ 36)",
+          "undo": {
+            "type": "skill",
+            "id": "hhgnpqu2zoad"
+          }
+        },
+        {
+          "id": "cf78t16qn9xz",
+          "date": 1797121341719,
+          "kind": "spend",
+          "amount": 15,
+          "label": "Corps à corps (base) +1 (→ 35)",
+          "undo": {
+            "type": "skill",
+            "id": "hhgnpqu2zoad"
+          }
+        },
+        {
+          "id": "va7ikcs4n8w6",
+          "date": 1797121340358,
+          "kind": "spend",
+          "amount": 15,
+          "label": "Corps à corps (base) +1 (→ 34)",
+          "undo": {
+            "type": "skill",
+            "id": "hhgnpqu2zoad"
+          }
+        },
+        {
+          "id": "u6o03j4amp32",
+          "date": 1797121314686,
+          "kind": "spend",
+          "amount": 15,
+          "label": "Perception +1 (→ 46)",
+          "undo": {
+            "type": "skill",
+            "id": "cs1j6r363c78"
+          }
+        },
+        {
+          "id": "t6fm44cgmp32",
+          "date": 1797121314686,
+          "kind": "spend",
+          "amount": 15,
+          "label": "Perception +1 (→ 45)",
+          "undo": {
+            "type": "skill",
+            "id": "cs1j6r363c78"
+          }
+        },
+        {
+          "id": "8ti4io0umaj2",
+          "date": 1797121295822,
+          "kind": "spend",
+          "amount": 30,
+          "label": "E +1 (→ 42)",
+          "undo": {
+            "type": "char",
+            "key": "E"
+          }
+        },
+        {
+          "id": "fkv7ca3smaj2",
+          "date": 1797121295822,
+          "kind": "spend",
+          "amount": 30,
+          "label": "E +1 (→ 41)",
+          "undo": {
+            "type": "char",
+            "key": "E"
+          }
+        },
+        {
+          "id": "gza2ytlol9ls",
+          "date": 1797121247968,
+          "kind": "gain",
+          "amount": 160,
+          "label": "Gain d'expérience",
+          "undo": {
+            "type": "gain"
+          },
+          "undone": true
+        },
+        {
+          "id": "fj64bsdou5my",
+          "date": 1797119983114,
+          "kind": "spend",
+          "amount": 15,
+          "label": "Corps à corps (base) +1 (→ 36)",
+          "undo": {
+            "type": "skill",
+            "id": "hhgnpqu2zoad"
+          },
+          "undone": true
+        },
+        {
+          "id": "qlof435wu5my",
+          "date": 1797119983114,
+          "kind": "spend",
+          "amount": 15,
+          "label": "Corps à corps (base) +1 (→ 35)",
+          "undo": {
+            "type": "skill",
+            "id": "hhgnpqu2zoad"
+          },
+          "undone": true
+        },
+        {
+          "id": "nstth4emu5my",
+          "date": 1797119983114,
+          "kind": "spend",
+          "amount": 15,
+          "label": "Corps à corps (base) +1 (→ 34)",
+          "undo": {
+            "type": "skill",
+            "id": "hhgnpqu2zoad"
+          },
+          "undone": true
+        },
+        {
+          "id": "ctxfqxysu1qp",
+          "date": 1797119978065,
+          "kind": "spend",
+          "amount": 15,
+          "label": "Perception +1 (→ 46)",
+          "undo": {
+            "type": "skill",
+            "id": "cs1j6r363c78"
+          },
+          "undone": true
+        },
+        {
+          "id": "3k22n12mu1qp",
+          "date": 1797119978065,
+          "kind": "spend",
+          "amount": 15,
+          "label": "Perception +1 (→ 45)",
+          "undo": {
+            "type": "skill",
+            "id": "cs1j6r363c78"
+          },
+          "undone": true
+        },
+        {
+          "id": "hwxkuuyltx7t",
+          "date": 1797119972201,
+          "kind": "spend",
+          "amount": 30,
+          "label": "E +1 (→ 42)",
+          "undo": {
+            "type": "char",
+            "key": "E"
+          },
+          "undone": true
+        },
+        {
+          "id": "8ppwxv83tx7t",
+          "date": 1797119972201,
+          "kind": "spend",
+          "amount": 30,
+          "label": "E +1 (→ 41)",
+          "undo": {
+            "type": "char",
+            "key": "E"
+          },
+          "undone": true
+        }
+      ],
+      "fate": {
+        "fate": 5,
+        "fortune": 5,
+        "resilience": 2,
+        "resolve": 2,
+        "motivation": "Pragmatique"
+      },
+      "health": {
+        "wounds": 15,
+        "woundsExtra": 0,
+        "advantage": 0,
+        "conditions": {},
+        "criticals": [],
+        "initRoll": {
+          "i": 36,
+          "reflexes": 0,
+          "die": 3,
+          "total": 39
+        }
+      },
+      "corruption": 0,
+      "sin": 0,
+      "mutations": "",
+      "psychology": "",
+      "weapons": [
+        {
+          "name": "Dague",
+          "group": "Base",
+          "enc": 0,
+          "reach": "Très courte",
+          "damage": "BF+2",
+          "qualities": "",
+          "skillId": "hhgnpqu2zoad"
+        },
+        {
+          "name": "Épée courte",
+          "group": "Base",
+          "enc": 1,
+          "reach": "Courte",
+          "damage": "BF+4",
+          "qualities": "",
+          "skillId": "hhgnpqu2zoad"
+        },
+        {
+          "name": "Fronde (10 projectiles)",
+          "group": "Fronde",
+          "enc": 0,
+          "reach": "60",
+          "damage": "6",
+          "qualities": "Assommante",
+          "skillId": "m1goni9i168k"
+        },
+        {
+          "name": "Arc long (bonne qualité)",
+          "group": "Arc",
+          "enc": 3,
+          "reach": "100",
+          "damage": "BF+4",
+          "qualities": "Dévastatrice, Empaleuse, Précise",
+          "skillId": "qsv3eutbd9gw"
+        }
+      ],
+      "armour": [
+        {
+          "name": "Veste de cuir",
+          "locations": [
+            "corps",
+            "brasG",
+            "brasD"
+          ],
+          "enc": 1,
+          "ap": 1,
+          "qualities": "",
+          "equipped": true
+        },
+        {
+          "name": "Jambières de cuir",
+          "locations": [
+            "jambeG",
+            "jambeD"
+          ],
+          "enc": 1,
+          "ap": 1,
+          "qualities": "",
+          "equipped": true
+        },
+        {
+          "name": "Calotte en cuir",
+          "locations": [
+            "tete"
+          ],
+          "enc": 1,
+          "ap": 1,
+          "qualities": "Partiel",
+          "equipped": true
+        }
+      ],
+      "items": [
+        {
+          "name": "Cape robuste / vêtements",
+          "qty": 1,
+          "enc": 0,
+          "notes": ""
+        },
+        {
+          "name": "Bourse",
+          "qty": 1,
+          "enc": 0,
+          "notes": ""
+        },
+        {
+          "name": "Besace",
+          "qty": 1,
+          "enc": 0,
+          "notes": ""
+        },
+        {
+          "name": "Assortiment de pièges (animaux)",
+          "qty": 1,
+          "enc": 0,
+          "notes": ""
+        },
+        {
+          "name": "Bottes",
+          "qty": 1,
+          "enc": 0,
+          "notes": ""
+        },
+        {
+          "name": "Corde (20 m)",
+          "qty": 1,
+          "enc": 0,
+          "notes": ""
+        },
+        {
+          "name": "Menottes",
+          "qty": 1,
+          "enc": 0,
+          "notes": ""
+        },
+        {
+          "name": "Potion stimulante",
+          "qty": 1,
+          "enc": 0,
+          "notes": ""
+        },
+        {
+          "name": "Potion anti-hémorragie",
+          "qty": 1,
+          "enc": 0,
+          "notes": ""
+        }
+      ],
+      "money": {
+        "co": 2,
+        "pa": 18,
+        "sc": 2
+      },
+      "encExtra": 0,
+      "moveOverride": "",
+      "spells": [],
+      "ambitions": {
+        "short": "Apprivoiser un animal",
+        "long": "Récupérer le titre de propriété"
+      },
+      "party": {
+        "name": "",
+        "short": "",
+        "long": "",
+        "members": ""
+      },
+      "notes": "Mouvement +1 en cas de fuite (talent Fuite).",
+      "updatedAt": 1797380933682,
+      "journal": [],
+      "npcs": [],
+      "lieux": [],
+      "map": null,
+      "secret": {
+        "s": {},
+        "n": {},
+        "l": {}
+      },
+      "activeSpells": []
+    }
+  },
+  "deleted": {
+    "0693w4zdgvcz": 1794607631646,
+    "489g8a5zu9en": 1796582026577,
+    "568db713dr2x": 1794607626505,
+    "6cu30w0q53up": 1794608051243,
+    "99mpavdeyxde": 1796582031856,
+    "a9xzu4umutiw": 1794405921345,
+    "ak87tpy72x63": 1794608054140,
+    "anp9lwizziaw": 1794607628867,
+    "ikatscjzauh4": 1794608057228,
+    "jkqe9nnt20tb": 1794428973360,
+    "jlrbmflipdbh": 1794429381938,
+    "js6emhtynlnh": 1794406088160,
+    "n54w6k0m1s19": 1794607637708,
+    "re3pxkl1udln": 1794422658285,
+    "sy5u57ldl2h3": 1794428977277,
+    "wi5l4ydireu2": 1794607640905,
+    "yn05g02kvhlf": 1794607634660,
+    "z650vu3dcd02": 1794428968242,
+    "d074e2kfdbp7": 1797377663773,
+    "fvcn5unlmt3h": 1797461393846
+  }
+}
