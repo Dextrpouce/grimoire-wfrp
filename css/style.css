@@ -1057,3 +1057,72 @@ textarea.pz-text { flex: 1; resize: none; }
   30% { box-shadow: 0 0 22px 6px rgba(255, 200, 90, .7); transform: scale(1); }
   100% { box-shadow: 0 0 0 0 rgba(255, 200, 90, 0); background-color: transparent; } }
 @media (prefers-reduced-motion: reduce) { .lvl-rays { animation: none; } .lvl-banner-fx.pop { animation: lvl-flash .3s reverse both; } }
+
+/* ---------- Trophées ---------- */
+.tro-medal { --m1: #f3d9b0; --m2: #b8743a; --m3: #6e3d17; --rim: #8a5225;
+  position: relative; display: inline-grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; flex: none;
+  background: radial-gradient(circle at 32% 28%, var(--m1) 0 12%, var(--m2) 45%, var(--m3) 100%);
+  box-shadow: inset 0 0 0 3px var(--rim), inset 0 0 0 5px rgba(255, 255, 255, .25), inset 0 -6px 10px rgba(0, 0, 0, .35), 0 2px 5px rgba(0, 0, 0, .35); }
+.tro-medal::after { content: ''; position: absolute; inset: 7px; border-radius: 50%; border: 1px dashed rgba(255, 255, 255, .35); }
+.tro-medal.silver { --m1: #ffffff; --m2: #b9c1c8; --m3: #5d6770; --rim: #7d8790; }
+.tro-medal.gold { --m1: #fff6cf; --m2: #e3b04a; --m3: #8a5a0d; --rim: #b07d1c; }
+.tro-medal.locked { --m1: #8a8079; --m2: #4f4741; --m3: #2a2420; --rim: #3a332e; filter: grayscale(1); opacity: .55; }
+.tro-ico { font-size: 25px; line-height: 1; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .5)); }
+.tro-medal.locked .tro-ico { font-family: var(--font-title); font-weight: 900; color: #cfc6bb; opacity: .8; }
+.tro-medal.big { width: 128px; height: 128px; }
+.tro-medal.big .tro-ico { font-size: 62px; }
+.tro-medal.big::after { inset: 14px; }
+
+.tro-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.tro-score { font-family: var(--font-title); font-weight: 900; font-size: 26px; color: var(--blood); }
+.tro-bar { flex: 1; height: 8px; border-radius: 99px; background: rgba(60, 40, 22, .15); overflow: hidden; }
+.tro-bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold), var(--gold-hi)); border-radius: inherit; }
+.tro-tiers { display: flex; gap: 10px; font-size: 13px; color: var(--ink-soft); }
+.tro-cat { margin: 14px 0 6px; font-family: var(--font-title); font-size: 14px; letter-spacing: .04em; color: var(--ink-soft); }
+.tro-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px 6px; }
+.tro-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 2px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: 10px; }
+.tro-cell:active { background: rgba(201, 154, 62, .15); }
+.tro-cell .tro-n { font-size: 12px; line-height: 1.15; text-align: center; min-height: 2.3em; }
+.tro-cell.locked .tro-n { color: var(--ink-soft); }
+.tro-mini { width: 80%; height: 4px; border-radius: 99px; background: rgba(60, 40, 22, .15); overflow: hidden; }
+.tro-mini > i { display: block; height: 100%; background: var(--gold); }
+.tro-detail { text-align: center; }
+.tro-detail .tro-medal { margin: 4px auto 10px; }
+.tro-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin-top: 6px; }
+.tro-stats .stat .sv { font-size: 20px; }
+
+.tro-fx { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; cursor: pointer; }
+.tro-back { position: absolute; inset: 0; background: radial-gradient(circle, rgba(20, 12, 6, .8), rgba(8, 5, 3, .93)); backdrop-filter: blur(2px); animation: tro-fade .35s ease both; }
+.tro-card { position: relative; width: min(88vw, 380px); text-align: center; color: #fff3d0; }
+.tro-card .tro-medal { animation: tro-drop .9s cubic-bezier(.25, 1.4, .45, 1) both; }
+.tro-rays { position: absolute; left: 50%; top: 64px; width: 520px; height: 520px; margin: -260px 0 0 -260px; z-index: -1; border-radius: 50%;
+  background: repeating-conic-gradient(rgba(255, 215, 120, .32) 0 6deg, transparent 6deg 20deg);
+  -webkit-mask: radial-gradient(circle, #000 10%, transparent 66%); mask: radial-gradient(circle, #000 10%, transparent 66%);
+  animation: tro-fade .6s .5s both, lvl-spin 9s linear infinite; }
+.tro-fx.bronze .tro-rays { background: repeating-conic-gradient(rgba(230, 160, 100, .3) 0 6deg, transparent 6deg 20deg); }
+.tro-fx.silver .tro-rays { background: repeating-conic-gradient(rgba(220, 235, 255, .32) 0 6deg, transparent 6deg 20deg); }
+.tro-kicker { margin-top: 16px; font-family: var(--font-title); font-size: 13px; letter-spacing: .22em; text-transform: uppercase; color: var(--gold-hi); animation: tro-up .45s .65s both; }
+.tro-name { margin-top: 6px; font-family: var(--font-title); font-weight: 900; font-size: clamp(26px, 7.5vw, 38px); line-height: 1.05; text-wrap: balance;
+  background: linear-gradient(180deg, #fffbe6 0%, #ffe08a 45%, #e0a43a 65%, #fff0b8 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 0 #6b4510) drop-shadow(0 0 12px rgba(255, 196, 80, .7)); animation: tro-up .5s .75s both; }
+.tro-fx.silver .tro-name { background-image: linear-gradient(180deg, #ffffff 0%, #dfe6ee 45%, #9aa6b2 65%, #f4f7fa 100%); filter: drop-shadow(0 2px 0 #3e4750) drop-shadow(0 0 12px rgba(200, 220, 255, .6)); }
+.tro-fx.bronze .tro-name { background-image: linear-gradient(180deg, #fff1df 0%, #f0b884 45%, #b06a34 65%, #ffe2c4 100%); filter: drop-shadow(0 2px 0 #5a2f12) drop-shadow(0 0 12px rgba(240, 150, 80, .6)); }
+.tro-desc { margin: 10px auto 0; max-width: 32ch; font-size: 17px; color: #efe2c6; animation: tro-up .5s .9s both; }
+.tro-tier { margin-top: 12px; display: inline-block; padding: 3px 14px; border-radius: 999px; font-family: var(--font-title); font-size: 13px; letter-spacing: .1em;
+  background: rgba(30, 20, 12, .8); border: 1px solid var(--gold); animation: tro-up .5s 1s both; }
+.tro-spark { position: absolute; left: 50%; top: 64px; width: 8px; height: 8px; margin: -4px; border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 25%, var(--gold-hi) 45%, transparent 70%); box-shadow: 0 0 8px 2px rgba(255, 214, 120, .8);
+  animation: tro-spark .9s cubic-bezier(.15, .8, .35, 1) both; }
+.tro-fx.out { animation: tro-fade .35s reverse both; }
+@keyframes tro-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tro-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes tro-drop {
+  0% { transform: translateY(-70vh) rotateY(0) scale(.6); opacity: 0; }
+  55% { transform: translateY(0) rotateY(900deg) scale(1.08); opacity: 1; }
+  75% { transform: translateY(-14px) rotateY(1040deg) scale(1); }
+  100% { transform: translateY(0) rotateY(1080deg) scale(1); } }
+@keyframes tro-spark { 0% { transform: translate(0, 0) scale(1); opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; } }
+.tro-fx.gentle *, .tro-fx.gentle { animation: none !important; }
+.tro-medal.tro-dot { width: 14px; height: 14px; vertical-align: -2px; box-shadow: inset 0 0 0 1.5px var(--rim); }
+.tro-medal.tro-dot::after { display: none; }
+.tro-tiers > span { display: inline-flex; align-items: center; gap: 4px; }

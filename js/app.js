@@ -8,6 +8,7 @@ import * as pen from './pen.js';
 import * as snd from './sound.js';
 import * as D3 from './dice3d.js';
 import { levelUp } from './levelup.js';
+import * as T from './trophies.js';
 import { group, uid as gid, toSC, fmtMoney } from './group.js';
 
 // ================= Utilitaires =================
@@ -59,7 +60,22 @@ function toast(msg) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
 }
 
+// ---------- Trophées ----------
+// Journal lu pour les trophées : celui du groupe s'il est partagé, sinon celui de la fiche
+const troJournal = (c) => (group.current ? group.state : c) || {};
+// Séance du journal en cours (la plus récente) : notée sur le trophée obtenu
+function troSession(j) {
+  const s = (j.journal || []).reduce((m, x) => (!m || (+x.n || 0) > (+m.n || 0) ? x : m), null);
+  return s ? { id: s.id, n: s.n, title: s.title || '' } : null;
+}
+function trophyCheck(c) {
+  if (!c) return false;
+  const j = troJournal(c);
+  return T.check(c, j, troSession(j));
+}
+
 function commit(rerender = true) {
+  trophyCheck(C());
   C().updatedAt = Date.now();
   store.save();
   if (rerender) render();
@@ -307,6 +323,7 @@ function spend(c, cost, label, undo) {
   c.xp.spent = (+c.xp.spent || 0) + cost;
   c.xpLog.unshift({ id: R.uid(), date: Date.now(), kind: 'spend', amount: cost, label, undo });
   levelUp(label, undo); // effet « level up » à chaque augmentation
+  T.holdFor(undo?.type === 'level' || undo?.type === 'career' ? 2400 : 1600);
   return true;
 }
 
@@ -373,6 +390,7 @@ function render() {
   if (!c) { renderWelcome(); return; }
   syncTableRules();
   if (ui.tab === 'magie' && !R.isCaster(c)) ui.tab = 'carnet';
+  if (trophyCheck(c)) { c.updatedAt = Date.now(); store.save(); }
   const y = window.scrollY;
   $app.innerHTML = `<div class="shell ${ui.levelUp ? 'lvl' : ''} ${isFree() ? 'free' : ''}">
     ${topbar(c)}
@@ -993,6 +1011,8 @@ function viewProg(c) {
         <p class="small muted" style="margin:8px 0 0">Talent : ${R.houseRules(c) ? '200 XP + 100 XP par niveau déjà pris (règles de la table)' : '100 XP × nombre de fois déjà pris + 1 (règles du livre)'}. Hors carrière : coût doublé, seulement avec l’accord du MJ. Choisi dans l’onglet Groupe.</p>
       </section>
     </div>
+    <div class="stack">
+    ${trophyCard(c)}
     <section class="card">
       <h2>Historique de l'XP</h2>
       ${c.xpLog.map((e) => `<div class="hist ${e.undone ? 'undone' : ''}">
@@ -1001,7 +1021,83 @@ function viewProg(c) {
         ${e === lastUndoable ? `<button class="icon-btn" data-act="undo" title="Annuler" aria-label="Annuler">${icon('undo')}</button>` : ''}
       </div>`).join('') || '<div class="empty">Rien pour l\'instant. Gagne de l\'XP et dépense-le en mode progression !</div>'}
     </section>
+    </div>
   </div>`;
+}
+
+// ---------- Trophées : carte du Progrès et vitrine ----------
+function trophyCard(c) {
+  const { got, total } = T.count(c);
+  const list = T.TROPHIES.filter((t) => T.visible(c, t));
+  const tiers = Object.keys(T.TIERS).map((k) => [k, list.filter((t) => t.tier === k && c.trophies?.got?.[t.id]).length]);
+  const recent = list.filter((t) => c.trophies?.got?.[t.id]).sort((a, b) => c.trophies.got[b.id].at - c.trophies.got[a.id].at).slice(0, 6);
+  return `<section class="card">
+    <h2>Trophées</h2>
+    <div class="tro-head"><span class="tro-score">${got}<span class="muted small"> / ${total}</span></span>
+      <span class="tro-bar"><i style="width:${total ? Math.round((got / total) * 100) : 0}%"></i></span></div>
+    <div class="tro-tiers">${tiers.map(([k, n]) => `<span>${T.medal({ tier: k, ico: '' }).replace('tro-medal', 'tro-medal tro-dot')} ${T.TIERS[k]} : <b>${n}</b></span>`).join('')}</div>
+    ${recent.length ? `<div class="tro-grid" style="margin-top:10px">${recent.map((t) => `<button class="tro-cell" data-act="trophies" data-id="${t.id}">${T.medal(t)}<span class="tro-n">${esc(t.name)}</span></button>`).join('')}</div>`
+      : '<p class="small muted">Lance des dés, combats, lance des sorts, tiens ton journal : les trophées viendront tout seuls.</p>'}
+    <button class="btn gold block" style="margin-top:10px" data-act="trophies">${icon('star')} Voir la vitrine</button>
+  </section>`;
+}
+
+function trophyDetail(c, t) {
+  const g = c.trophies?.got?.[t.id];
+  const j = troJournal(c);
+  const pr = T.progress(c, t, j);
+  const hidden = t.secret && !g;
+  const ses = g?.ses ? `Séance ${g.ses.n}${g.ses.title ? ` — ${esc(g.ses.title)}` : ''}` : '';
+  return `${T.medal(t, !g, 'big')}
+    <div class="tro-cat" style="margin:0">${T.TIERS[t.tier]}${t.secret ? ' · secret' : ''}</div>
+    <h3 style="margin:4px 0">${hidden ? '???' : esc(t.name)}</h3>
+    <p style="margin:0 0 8px">${hidden ? `<i>${esc(t.hint || 'Trophée secret')}</i>` : esc(t.desc)}</p>
+    ${g ? `<p class="small muted" style="margin:0">${g.old ? 'Déjà obtenu à l’arrivée des trophées' : `Obtenu le ${new Date(g.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}`}${ses ? `<br>${ses}` : ''}</p>`
+      : !hidden && t.goal > 1 ? `<div class="tro-bar" style="margin:6px auto;max-width:240px"><i style="width:${Math.round(pr.pct * 100)}%"></i></div><p class="small muted" style="margin:0">${t.fmt ? t.fmt(pr.v) : `${Math.min(pr.v, t.goal)} / ${t.goal}`}</p>` : ''}`;
+}
+
+function trophyStats(c) {
+  const s = c.trophies?.stats || {};
+  const n = (k) => +s[k] || 0;
+  const rate = n('rolls') ? `${Math.round((n('ok') / n('rolls')) * 100)} %` : '—';
+  const box = (k, v) => `<div class="stat"><div class="sk">${k}</div><div class="sv">${v}</div></div>`;
+  return `<div class="tro-stats">
+    ${box('Tests lancés', n('rolls'))}${box('Réussites', rate)}${box('Meilleurs DR', n('bestSL') ? `+${n('bestSL')}` : '—')}
+    ${box('Critiques', n('crit'))}${box('Maladresses', n('fumble'))}${box('Attaques réussies', n('hits'))}
+    ${R.isCaster(c) ? box('Sorts lancés', n('casts')) + box('Prières entendues', n('prayers')) + box('Incidents majeurs', n('major')) : ''}
+    ${box('Chance qui sauve', n('luckSave'))}
+  </div>
+  <p class="small muted" style="margin:6px 0 0">Comptés depuis le ${new Date(c.trophies?.since || Date.now()).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}.</p>`;
+}
+
+function trophiesDialog(c, focus) {
+  const got = c.trophies?.got || {};
+  const list = T.TROPHIES.filter((t) => T.visible(c, t));
+  const j = troJournal(c);
+  const first = (focus && T.byId(focus)) || list.find((t) => !got[t.id] && !t.secret) || list[0];
+  openDialog({
+    title: `Trophées · ${T.count(c).got} / ${T.count(c).total}`,
+    body: `<div class="tro-detail" id="troDetail">${trophyDetail(c, first)}</div>
+      ${T.CATS.map(([k, label]) => {
+        const items = list.filter((t) => t.cat === k);
+        if (!items.length) return '';
+        return `<div class="tro-cat">${label} <span class="small">${items.filter((t) => got[t.id]).length}/${items.length}</span></div>
+          <div class="tro-grid">${items.map((t) => {
+            const on = !!got[t.id]; const pr = T.progress(c, t, j);
+            return `<button type="button" class="tro-cell ${on ? '' : 'locked'}" data-tro="${t.id}">${T.medal(t, !on)}
+              <span class="tro-n">${t.secret && !on ? '???' : esc(t.name)}</span>
+              ${!on && !t.secret && t.goal > 1 && pr.v > 0 ? `<span class="tro-mini"><i style="width:${Math.round(pr.pct * 100)}%"></i></span>` : ''}</button>`;
+          }).join('')}</div>`;
+      }).join('')}
+      <h3>Statistiques</h3>${trophyStats(c)}`,
+    actions: [closeBtn],
+    onOpen: (f) => {
+      f.querySelectorAll('[data-tro]').forEach((b) => b.addEventListener('click', () => {
+        f.querySelector('#troDetail').innerHTML = trophyDetail(c, T.byId(b.dataset.tro));
+        f.querySelector('#troDetail').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }));
+    },
+  });
 }
 
 // Noms de compétences employés dans les « tests associés » des talents → nom de la feuille
@@ -2474,6 +2570,7 @@ const VIEWS = { fiche: viewFiche, sante: viewSante, sac: viewSac, prog: viewProg
 
 // ================= Actions =================
 const A = {
+  trophies(el) { trophiesDialog(C(), el?.dataset?.id); },
   ...GROUP_ACTIONS,
   ...JOURNAL_ACTIONS,
   tab(el) { ui.tab = el.dataset.tab; localStorage.setItem('whfrp4.tab', ui.tab); window.scrollTo(0, 0); render(); },
@@ -2987,6 +3084,7 @@ const A = {
     const c = C(); const max = R.maxWounds(c);
     const cur = Math.min(c.health.wounds ?? max, max);
     c.health.wounds = Math.max(0, Math.min(max, cur + +el.dataset.d));
+    if (cur > 0 && c.health.wounds === 0) T.record(c, 'downed');
     if (c.health.wounds === 0 && +el.dataset.d < 0) toast('0 Blessure : chaque coup suivant inflige une blessure critique !');
     commit();
   },
@@ -3013,6 +3111,7 @@ const A = {
         const max = R.maxWounds(c);
         const cur = Math.min(c.health.wounds ?? max, max);
         c.health.wounds = Math.max(0, cur - lost);
+        if (cur > 0 && c.health.wounds === 0) T.record(c, 'downed');
         commit();
         toast(cur - lost < 0 ? 'Blessure critique ! (Blessures à 0)' : `−${lost} Blessures`);
       } }],
@@ -3027,7 +3126,7 @@ const A = {
     });
   },
   fortune(el) { const c = C(); const n = +el.dataset.n; c.fate.fortune = n < c.fate.fortune ? n : n + 1; commit(); },
-  resolve(el) { const c = C(); const n = +el.dataset.n; c.fate.resolve = n < c.fate.resolve ? n : n + 1; commit(); },
+  resolve(el) { const c = C(); const n = +el.dataset.n; if (n < c.fate.resolve) T.record(c, 'resolve'); c.fate.resolve = n < c.fate.resolve ? n : n + 1; commit(); },
   newSession() { const c = C(); c.fate.fortune = R.maxFortune(c); commit(); toast('Points de Chance restaurés'); },
   editFate() {
     const c = C(); const f0 = c.fate;
@@ -3035,6 +3134,7 @@ const A = {
       title: 'Destin & Résilience',
       body: `<div class="fields">${F.num('fate', 'Destin', f0.fate)}${F.num('fortune', 'Chance actuelle', f0.fortune)}${F.num('resilience', 'Résilience', f0.resilience)}${F.num('resolve', 'Détermination actuelle', f0.resolve)}${F.text('motivation', 'Motivation', f0.motivation, 'full')}</div>`,
       actions: [cancel, { label: 'Enregistrer', primary: true, onClick: (f) => {
+        if (num(f.fate.value) < (+c.fate.fate || 0)) T.record(c, 'fate');
         Object.assign(c.fate, { fate: num(f.fate.value), fortune: num(f.fortune.value), resilience: num(f.resilience.value), resolve: num(f.resolve.value), motivation: f.motivation.value.trim() });
         commit();
       } }],
@@ -4125,6 +4225,7 @@ function wireMagicResult(root, c, spell) {
   });
   root.querySelectorAll('[data-mg=miscast]').forEach((b) => b.addEventListener('click', () => {
     const kind = b.dataset.k;
+    if (kind === 'major') { T.record(c, 'major'); commit(false); }
     const roll = 1 + Math.floor(Math.random() * 100);
     const table = store.miscasts()[kind];
     const entry = R.miscastEntry(table, roll);
@@ -4170,6 +4271,7 @@ function openRoll({ title, label, base, parts = null, combat = false, weapon = n
   const c = C();
   const adv = +c.health.advantage || 0;
   let last = null;
+  let rerollOf = null; // jet raté relancé avec un point de Chance
   // Objets qui aident la magie (bâton +10 Focalisation…) : cochés s'ils sont en main
   const magicSkill = spell && !spell.prayer ? 'cast' : channel ? 'channel' : magic;
   const mItems = magicSkill ? R.magicItemBonuses(c).filter((b) => b.skill === magicSkill) : [];
@@ -4235,12 +4337,15 @@ function openRoll({ title, label, base, parts = null, combat = false, weapon = n
           extra += '<div class="roll-line">Fais un jet sur la table des <b>maladresses</b>.</div>';
         }
         // Sort : NI à atteindre (réduit par la focalisation) ; prière : réussite simple ; focalisation : DR ajoutés au compteur
+        const tro = { r, weapon: !!weapon };
         if (spell && !spell.prayer) {
           const o = R.castOutcome(c, spell.cn, r);
+          tro.cast = !!o.cast; tro.critCast = !!o.critical;
           extra += castResultHtml(c, spell, r, o);
           if (o.cast && o.focus) { c.magicFocus = 0; commit(false); extra += '<div class="roll-line small muted">Focalisation remise à 0.</div>'; }
         }
         if (spell && spell.prayer) {
+          tro.prayer = true;
           extra += `<div class="roll-line spell-out ${r.success ? 'ok' : 'ko'}">${r.success ? '🙏 <b>La prière est entendue.</b>' : '<b>La prière reste sans réponse.</b>'} <span class="muted">(DR ${r.sl})</span></div>`;
         }
         if (channel) {
@@ -4261,6 +4366,10 @@ function openRoll({ title, label, base, parts = null, combat = false, weapon = n
             .concat(magicNotes(remind).map((n) => `<li><span class="q-tag">✦</span> ${esc(n)}</li>`));
           if (rows.length) extra += `<ul class="q-remind">${rows.join('')}</ul>`;
         }
+        T.record(c, 'roll', tro);
+        if (rerollOf && r.success) T.record(c, 'luckSave');
+        rerollOf = null;
+        commit(false);
         const fortune = +c.fate.fortune || 0;
         f.querySelector('#rResult').innerHTML = `<div class="roll-res ${r.success ? 'ok' : 'ko'}">
             ${d100Dice(r.roll)}
@@ -4273,6 +4382,7 @@ function openRoll({ title, label, base, parts = null, combat = false, weapon = n
         f.querySelector('#rFortune')?.addEventListener('click', () => {
           c.fate.fortune = Math.max(0, (+c.fate.fortune || 0) - 1); commit(false);
           toast('Relance : 1 point de Chance dépensé');
+          rerollOf = last;
           const roll = 1 + Math.floor(Math.random() * 100);
           suspense(f.querySelector('#rResult'), rollingD100, () => show(roll), undefined, d100Of(roll));
         });
@@ -4611,6 +4721,7 @@ $app.addEventListener('change', (e) => {
   }
   if (!el.dataset.bind) return;
   const c = C();
+  if (el.dataset.bind === 'fate.fate' && num(el.value) < (+c.fate.fate || 0)) T.record(c, 'fate');
   setPath(c, el.dataset.bind, el.hasAttribute('data-num') ? num(el.value) : el.value);
   // Destin / Résilience changés dans le Carnet : la Chance et la Détermination actuelles suivent
   if (el.dataset.bind === 'fate.fate' || el.dataset.bind === 'fate.resilience') {
