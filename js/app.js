@@ -3622,6 +3622,7 @@ const A = {
         <div class="row">
           <label class="row small" style="flex:1"><input type="checkbox" id="dice3dToggle" ${D3.setting() ? 'checked' : ''} ${D3.supported() ? '' : 'disabled'} style="width:auto"> Dés 3D qui roulent sur l'écran${D3.supported() ? '' : ' (pas possible sur cet appareil)'}</label>
           <button type="button" class="btn ghost small" id="dice3dTry">Essayer</button>
+          ${C() && D3.supported() ? '<button type="button" class="btn ghost small" id="diceLook">Mes dés</button>' : ''}
         </div>
         <h3>Stylet</h3>
         <label class="row small"><input type="checkbox" id="penGuard" ${pen.settings.guard ? 'checked' : ''} style="width:auto"> Ignorer la paume pendant que j’écris au stylet (le doigt remarche 2 secondes après)</label>
@@ -3656,8 +3657,9 @@ const A = {
         f.querySelector('#dice3dTry').onclick = () => {
           if (!D3.enabled()) { toast(D3.setting() ? 'Dés 3D impossibles ici (animations réduites par le système)' : "Active d'abord les dés 3D"); return; }
           const r = (n) => 1 + Math.floor(Math.random() * n);
-          D3.roll([{ sides: 20, value: r(20) }, ...d100Of(r(100))]).catch(() => toast('Les dés 3D ne se chargent pas'));
+          D3.roll([{ sides: 20, value: r(20) }, ...d100Of(r(100))], null, C()?.dice3d).catch(() => toast('Les dés 3D ne se chargent pas'));
         };
+        f.querySelector('#diceLook')?.addEventListener('click', () => diceLookDialog(C()));
         f.querySelector('#soundTry').onclick = () => {
           if (!snd.soundOn()) { toast("Active d'abord le son"); return; }
           [0, 70, 150, 250, 380].forEach((t) => setTimeout(() => snd.rattle(2), t));
@@ -3915,6 +3917,80 @@ const d100Dice = (n, cls = '') => {
   return `<div class="dice pct ${cls}">${dieEl(10, v == null ? '?' : Math.floor(v / 10), 'tens', 0, 9)}${dieEl(10, v == null ? '?' : v % 10, '', 0, 9)}</div>`;
 };
 
+// ---------- Mes dés : l'apparence des dés 3D du personnage (jeu prêt à l'emploi, matière, couleurs) ----------
+function diceLookDialog(c) {
+  const look = { ...(c.dice3d || D3.defaultLook()) };
+  delete look.name;
+  const swatch = (x) => (x.body ? `linear-gradient(135deg, ${x.body} 58%, ${x.ink} 58%)` : 'conic-gradient(#7d1616 0 25%, #c99a3e 0 50%, #2f5d7c 0 75%, #2f6b46 0)');
+  let pv = null;
+  openDialog({
+    title: 'Mes dés',
+    body: `<p class="small muted" style="margin-top:0">Les dés 3D de ${esc(c.name)}, sur tous ses appareils.</p>
+      <canvas class="d3-preview" aria-label="Aperçu des dés"></canvas>
+      <div class="d3-sets">${D3.SETS.map((x) => `<button type="button" class="d3-set" data-set="${x.set}"><i style="background:${swatch(x)}"></i>${esc(x.name)}</button>`).join('')}</div>
+      <div class="d3-opts">
+        <label class="field">Matière <select name="mat">${Object.entries(D3.MATS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+        <label class="d3-color">Dé <input type="color" name="body"></label>
+        <label class="d3-color">Chiffres <input type="color" name="ink"></label>
+      </div>
+      <label class="row small"><input type="checkbox" name="glow" style="width:auto"> Chiffres lumineux</label>
+      <label class="row small"><input type="checkbox" name="tensOn" style="width:auto"> Dizaines du d100 d'une autre couleur</label>
+      <div class="d3-opts" id="tensRow">
+        <label class="d3-color">Dé des dizaines <input type="color" name="tensBody"></label>
+        <label class="d3-color">Chiffres <input type="color" name="tensInk"></label>
+      </div>`,
+    actions: [cancel, 'spacer',
+      { label: 'Essayer', cls: 'ghost', onClick: () => {
+        if (!D3.enabled()) { toast(D3.setting() ? 'Dés 3D impossibles ici (animations réduites par le système)' : "Active d'abord les dés 3D dans le menu"); return false; }
+        const r = (n) => 1 + Math.floor(Math.random() * n);
+        D3.roll([{ sides: 20, value: r(20) }, { sides: 6, value: r(6) }, ...d100Of(r(100))], null, { ...look }).catch(() => toast('Les dés 3D ne se chargent pas'));
+        return false;
+      } },
+      { label: 'Enregistrer', primary: true, onClick: () => {
+        c.dice3d = { ...look };
+        commit(false);
+        toast('Dés enregistrés');
+      } }],
+    onOpen: (f) => {
+      const fill = () => {
+        f.querySelectorAll('.d3-set').forEach((b) => b.classList.toggle('on', b.dataset.set === look.set));
+        f.mat.value = look.mat;
+        f.body.value = look.body || '#7d1616';
+        f.ink.value = look.ink || '#f3e6cb';
+        f.glow.checked = !!look.glow;
+        f.tensOn.checked = !!look.tensBody;
+        f.querySelector('#tensRow').hidden = !look.tensBody;
+        f.tensBody.value = look.tensBody || '#c99a3e';
+        f.tensInk.value = look.tensInk || look.ink || '#2a1407';
+      };
+      const changed = () => { pv?.set({ ...look }); fill(); };
+      const custom = () => { look.set = 'custom'; };
+      f.querySelectorAll('.d3-set').forEach((b) => b.addEventListener('click', () => {
+        const x = D3.SETS.find((y) => y.set === b.dataset.set);
+        Object.keys(look).forEach((k) => delete look[k]);
+        Object.assign(look, x); delete look.name;
+        changed();
+      }));
+      f.mat.onchange = () => { look.mat = f.mat.value; custom(); changed(); };
+      f.body.oninput = () => { look.body = f.body.value; look.ink ||= f.ink.value; custom(); changed(); };
+      f.ink.oninput = () => { look.ink = f.ink.value; custom(); changed(); };
+      f.glow.onchange = () => { look.glow = f.glow.checked; custom(); changed(); };
+      f.tensOn.onchange = () => {
+        if (f.tensOn.checked) { look.tensBody = f.tensBody.value; look.tensInk = f.tensInk.value; } else { delete look.tensBody; delete look.tensInk; }
+        custom(); changed();
+      };
+      f.tensBody.oninput = () => { look.tensBody = f.tensBody.value; custom(); changed(); };
+      f.tensInk.oninput = () => { look.tensInk = f.tensInk.value; custom(); changed(); };
+      fill();
+      D3.preview(f.querySelector('.d3-preview'), { ...look }).then((x) => {
+        pv = x;
+        if (!dlg.open || !f.isConnected) pv.stop();
+        else dlg.addEventListener('close', () => pv.stop(), { once: true });
+      }).catch(() => { f.querySelector('.d3-preview').hidden = true; });
+    },
+  });
+}
+
 // ---------- Suspense : les dés roulent, ralentissent, puis s'arrêtent (avec le son) ----------
 // html : les dés qui roulent (classe rolling) ; leurs nombres défilent, puis done() affiche le vrai résultat, déjà tiré.
 // dice : les mêmes dés pour les dés 3D (voir dice3d.js) : à l'arrêt, done() affiche le résultat et les dés 3D volent
@@ -3933,7 +4009,7 @@ function suspense(el, html, done, ms = 1100, dice = null) {
       if (!el.isConnected) return [];
       done();
       return [...el.querySelectorAll('.die')].slice(0, dice.length);
-    }).then(() => { rolling = false; }, () => {
+    }, C()?.dice3d).then(() => { rolling = false; }, () => {
       rolling = false;
       if (!landed) { el.innerHTML = html; roll2d(el, done, ms); }
     });

@@ -25,8 +25,8 @@ export const canRoll = (dice) => dice?.length > 0 && dice.length <= 6 && dice.ev
 
 // Les bibliothèques (~1 Mo) : chargées une fois, en arrière-plan, pour que le premier lancer parte tout de suite
 let loading = null;
-export function preload() {
-  if (!enabled()) return Promise.resolve(false);
+export function preload() { return enabled() ? load() : Promise.resolve(false); }
+function load() {
   loading ||= Promise.all([import('./vendor/three.module.min.js'), import('./vendor/cannon-es.js'), import('./vendor/RoomEnvironment.js')])
     .then(([t, c, r]) => { THREE = t; CANNON = c; RoomEnvironment = r.RoomEnvironment; return true; })
     .catch((e) => { loading = null; throw e; });
@@ -35,7 +35,7 @@ export function preload() {
 
 // ---------- Formes ----------
 const SIZES = { 4: 1.45, 6: 1.25, 8: 1.3, 10: 1.05, 12: 1.1, 20: 1.25 };
-const STYLE = { // couleur du dé, des chiffres, des arêtes
+const STYLE = { // jeu « Classique » : couleur du dé, des chiffres, des arêtes, pour chaque dé
   4: ['#2f6b46', '#f3e6cb', 'rgba(0,20,8,.5)'],
   6: ['#ece0c4', '#2a1e16', 'rgba(80,60,30,.4)'],
   8: ['#2f5d7c', '#f3e6cb', 'rgba(0,10,25,.5)'],
@@ -44,6 +44,37 @@ const STYLE = { // couleur du dé, des chiffres, des arêtes
   12: ['#6b4a2b', '#f3e6cb', 'rgba(30,15,5,.5)'],
   20: ['#1f1b19', '#ebc675', 'rgba(0,0,0,.6)'],
 };
+// Matières et jeux de dés prêts à l'emploi (Menu ⋮ › Ambiance › Mes dés ; choix gardé dans le personnage : c.dice3d)
+export const MATS = { smooth: 'Lisse', marble: 'Marbre', wood: 'Bois', bone: 'Os', stone: 'Pierre', warp: 'Malepierre', metal: 'Métal', resin: 'Résine translucide', glass: 'Verre' };
+export const SETS = [
+  { set: 'classic', name: 'Classique', mat: 'smooth' }, // une couleur par sorte de dé
+  { set: 'morr', name: 'Os de Morr', mat: 'bone', body: '#e3d3ab', ink: '#2b1b10' },
+  { set: 'warp', name: 'Jade de Ghyran', mat: 'resin', body: '#2e8a38', ink: '#d2ff70', glow: true },
+  { set: 'male', name: 'Malepierre', mat: 'warp', body: '#1e261b', ink: '#b8ff4c', glow: true }, // pierre du Chaos : noire, veinée de vert qui luit
+  { set: 'dwarf', name: 'Laiton nain', mat: 'metal', body: '#d6a94c', ink: '#2a1606' },
+  { set: 'sigmar', name: 'Verre de Sigmar', mat: 'glass', body: '#6f9cc4', ink: '#f6c650' },
+  { set: 'khorne', name: 'Sang de Khorne', mat: 'resin', body: '#7c0d0d', ink: '#f2dca2' },
+  { set: 'athel', name: "Bois d'Athel Loren", mat: 'wood', body: '#7a4a22', ink: '#f3e6cb' },
+  { set: 'tilea', name: 'Marbre de Tilée', mat: 'marble', body: '#ebe5d8', ink: '#2a2420' },
+  { set: 'karak', name: 'Pierre de Karak', mat: 'stone', body: '#6a6762', ink: '#efe6cf' },
+];
+export const defaultLook = () => ({ ...SETS[0] });
+
+const hexRgb = (h) => { const n = parseInt(String(h || '#888888').slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const lum = (c) => (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255;
+// Apparence d'un dé : matière, couleurs (le d100 peut avoir des dizaines d'une autre couleur)
+function styleFor(key, look) {
+  const l = look && MATS[look.mat] ? look : defaultLook();
+  const tens = key === 'tens';
+  let body = l.body, ink = l.ink, edge;
+  if (tens && l.tensBody) { body = l.tensBody; ink = l.tensInk || ink; }
+  if (!body) { [body, , edge] = STYLE[key]; ink ||= STYLE[key][1]; } // Classique : la couleur de chaque dé
+  else if (!ink) ink = lum(hexRgb(body)) > 0.5 ? '#2a1e16' : '#f3e6cb';
+  if (!edge) { const c = mix(hexRgb(body), [0, 0, 0], 0.6); edge = l.mat === 'glass' ? `rgba(${mix(hexRgb(body), [20, 40, 70], 0.5).map(Math.round).join(',')},.7)` : `rgba(${c.map(Math.round).join(',')},.55)`; }
+  return { mat: l.mat, body, ink, edge, glow: !!l.glow, classic: !l.body && !(tens && l.tensBody) };
+}
+
 function shapeVerts(sides) {
   const v3 = (a) => new THREE.Vector3(...a);
   const uniq = (geo) => {
@@ -96,10 +127,10 @@ function rotations(V) {
   return out;
 }
 
-// Un type de dé, construit une fois : géométrie, textures des faces, valeurs, symétries, forme pour la physique
-const TYPES = {};
-function dieType(key) {
-  if (TYPES[key]) return TYPES[key];
+// La forme d'un dé, construite une fois : géométrie, valeurs, symétries, dessin de chaque face, forme pour la physique
+const SHAPES = {};
+function dieShape(key) {
+  if (SHAPES[key]) return SHAPES[key];
   const tens = key === 'tens', sides = tens ? 10 : key, n = sides, zero = sides === 10;
   let V = shapeVerts(sides);
   const r = Math.max(...V.map((v) => v.length()));
@@ -117,10 +148,8 @@ function dieType(key) {
   });
   if (zero) vals.forEach((v, i) => (vals[i] = v - 1));
   const label = (v) => (tens ? String(v * 10).padStart(2, '0') : String(v));
-  const [body, ink, edge] = STYLE[key];
-  const aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
 
-  const pos = [], nor = [], uv = [], mats = [], ups = [];
+  const pos = [], nor = [], uv = [], ups = [], draws = [];
   faces.forEach((f, fi) => {
     const P = f.idx.map((i) => V[i]), nrm = f.n, c = f.c, k = P.length;
     // axe « haut » du dessin : de la ceinture vers la pointe (d10), vers un bord (carrés), vers un sommet (le reste)
@@ -155,29 +184,154 @@ function dieType(key) {
       }
       marks = [{ text: label(v), at, scale: 1, pips: sides === 6 ? v : 0, under: !tens && (v === 6 || v === 9) && n > 6 }];
     }
-    mats.push(new THREE.MeshStandardMaterial({ map: faceTexture(sides, body, ink, edge, U, C, marks, aniso), roughness: sides === 20 ? 0.25 : 0.32, metalness: 0.08 }));
+    draws.push({ U, C, marks });
   });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   let o = 0; faces.forEach((f, i) => { const cnt = (f.idx.length - 2) * 3; g.addGroup(o, cnt, i); o += cnt; });
-  return (TYPES[key] = {
-    sides, zero, read, vals, sym: rotations(V), g, mats, ups, verts: V, normals: faces.map((f) => f.n),
+  return (SHAPES[key] = {
+    key, sides, zero, read, vals, sym: rotations(V), g, ups, draws, verts: V, normals: faces.map((f) => f.n),
     rest: faces[0].n.dot(faces[0].c), // hauteur du centre quand le dé est posé à plat
     cverts: V.map((v) => new CANNON.Vec3(v.x, v.y, v.z)), cfaces: faces.map((f) => f.idx),
   });
 }
 
-function faceTexture(sides, body, ink, edge, U, C, marks, aniso) {
+// Un dé prêt à dessiner : sa forme et ses matières (une par face) pour une apparence ; les derniers servis restent en mémoire
+const TYPES = new Map();
+function dieType(key, look) {
+  const st = styleFor(key, look), id = `${key}|${JSON.stringify(st)}`;
+  if (TYPES.has(id)) { const t = TYPES.get(id); TYPES.delete(id); TYPES.set(id, t); return t; }
+  const sh = dieShape(key);
+  const t = { ...sh, mats: sh.draws.map((d, i) => faceMaterial(sh.sides, st, d, i)) };
+  TYPES.set(id, t);
+  if (TYPES.size > 28) { const [old, o] = TYPES.entries().next().value; TYPES.delete(old); o.mats.forEach((m) => { m.map?.dispose(); m.emissiveMap?.dispose(); m.dispose(); }); }
+  return t;
+}
+
+function faceMaterial(sides, st, d, i) {
+  const tex = (mode) => {
+    const t = new THREE.CanvasTexture(faceCanvas(sides, st, d, i, mode));
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    return t;
+  };
+  const see = st.mat === 'glass' || st.mat === 'resin';
+  const p = { map: tex('color') };
+  if (st.glow || st.mat === 'warp') Object.assign(p, { emissiveMap: tex('glow'), emissive: new THREE.Color('#fff'), emissiveIntensity: 1.6 });
+  else if (see) Object.assign(p, { emissive: new THREE.Color(st.body), emissiveIntensity: st.mat === 'glass' ? 0.04 : 0.18 }); // éclairé de l'intérieur
+  // résine et verre : légèrement transparents (l'appli se devine au travers), faces avant seulement (pas de chiffres à l'envers vus au travers)
+  if (see) Object.assign(p, { transparent: true, side: THREE.FrontSide });
+  const M = {
+    smooth: { roughness: sides === 20 ? 0.25 : 0.32, metalness: 0.08 },
+    marble: { roughness: 0.16, metalness: 0, clearcoat: 0.6 },
+    wood: { roughness: 0.62, metalness: 0 },
+    bone: { roughness: 0.5, metalness: 0 },
+    stone: { roughness: 0.85, metalness: 0 },
+    warp: { roughness: 0.45, metalness: 0.1, clearcoat: 0.35 },
+    metal: { roughness: 0.2, metalness: 1, envMapIntensity: 3.2 },
+    resin: { roughness: 0.2, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.08, envMapIntensity: 0.9 },
+    glass: { roughness: 0.15, metalness: 0, clearcoat: 0.8, clearcoatRoughness: 0.05, envMapIntensity: 0.9 },
+  }[st.mat];
+  return 'clearcoat' in M ? new THREE.MeshPhysicalMaterial({ ...p, ...M }) : new THREE.MeshStandardMaterial({ ...p, ...M });
+}
+
+// Bruit doux (pour dessiner marbre, bois, os, pierre…), toujours le même pour une graine donnée
+const hash = (x, y, s) => { let h = (x * 374761393 + y * 668265263 + s * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+function noise(x, y, s) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash(xi, yi, s), b = hash(xi + 1, yi, s), c = hash(xi, yi + 1, s), d = hash(xi + 1, yi + 1, s);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+const fbm = (x, y, s) => { let t = 0, a = 0.5, f = 1; for (let o = 0; o < 4; o++) { t += a * noise(x * f, y * f, s + o * 17); f *= 2; a *= 0.5; } return t / 0.9375; };
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// Le fond d'une face dans sa matière (128 px, agrandi ensuite)
+const WARP = [140, 255, 60]; // vert de la malepierre
+const warpVein = (p, q, seed) => {
+  const n = fbm(p * 1.4, q * 1.4, seed), w = Math.abs(Math.sin((p * 0.7 + q) * 1.8 + n * 8)), w2 = Math.abs(Math.sin((p - q * 0.5) * 2.6 + n * 6));
+  return Math.min(1, Math.max(0, 1 - w * 9) + Math.max(0, 1 - w2 * 14) * 0.6 + Math.max(0, n - 0.72) * 2);
+};
+// mask : seulement ce qui luit (veines de malepierre), sur fond noir
+function matCanvas(mat, body, seed, mask = false) {
+  const N = 128, cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const x = cv.getContext('2d'), img = x.createImageData(N, N), D = img.data, c = hexRgb(body);
+  const dark = mix(c, [0, 0, 0], 0.55), light = mix(c, [255, 255, 255], 0.45);
+  const vein = lum(c) > 0.5 ? mix(c, [60, 58, 60], 0.75) : light;
+  const ox = hash(seed, 1, 9) * 10, oy = hash(seed, 2, 9) * 10;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const p = i / N * 4 + ox, q = j / N * 4 + oy;
+    let col = c, a = 1;
+    if (mat === 'warp') {
+      const v = warpVein(p, q, seed), n = fbm(p * 3, q * 3, seed + 4);
+      col = mask ? WARP.map((k) => k * v) : mix(mix(dark, light, n * 0.45), WARP, v * 0.85);
+    } else if (mat === 'marble') {
+      const n = fbm(p * 1.3, q * 1.3, seed), w = Math.abs(Math.sin((p + q * 0.6) * 1.6 + n * 7));
+      col = mix(mix(c, light, n * 0.25), vein, Math.min(1, Math.max(0, 1 - w * 4) * 0.85 + Math.max(0, 1 - w * 12) * 0.4));
+    } else if (mat === 'wood') {
+      const r = Math.hypot(p - ox - 6, (q - oy) * 0.18) * 5 + fbm(p, q * 3, seed) * 2.5, f = r - Math.floor(r);
+      const ring = smooth(0, 0.18, f) * (1 - smooth(0.55, 1, f));
+      col = mix(mix(c, light, 0.12), mix(c, [0, 0, 0], 0.72), (1 - ring) * 0.6 + fbm(p * 0.4, q * 24, seed + 3) * 0.3);
+    } else if (mat === 'bone') {
+      const n = fbm(p * 1.8, q * 1.8, seed);
+      col = mix(c, mix(c, [120, 90, 50], 0.6), n * 0.4);
+      if (noise(p * 28, q * 28, seed + 5) > 0.93) col = mix(col, dark, 0.35);
+    } else if (mat === 'stone') {
+      const n = fbm(p * 2.5, q * 2.5, seed), g = noise(p * 36, q * 36, seed + 7);
+      col = mix(dark, light, n * 0.7 + 0.1);
+      col = g > 0.82 ? mix(col, light, 0.5) : g < 0.12 ? mix(col, dark, 0.5) : mix(col, c, 0.4);
+    } else if (mat === 'metal') {
+      col = mix(c, light, fbm(p * 0.5, q * 26, seed) * 0.3);
+    } else if (mat === 'resin' || mat === 'glass') { // volutes légères dans la masse
+      const n = fbm(p * 0.9, q * 0.9, seed), s = Math.abs(Math.sin(p * 1.2 + n * 5));
+      col = mix(c, light, (1 - s) * (mat === 'glass' ? 0.1 : 0.16));
+    }
+    const k = (j * N + i) * 4;
+    D[k] = col[0]; D[k + 1] = col[1]; D[k + 2] = col[2]; D[k + 3] = a * 255;
+  }
+  x.putImageData(img, 0, 0);
+  return cv;
+}
+
+// Dessin d'une face : fond, arêtes, chiffres ; mode « glow » : seulement les chiffres, en blanc sur noir (chiffres lumineux)
+function faceCanvas(sides, st, d, fi, mode) {
+  const { U, C, marks } = d;
   const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S;
   const x = cv.getContext('2d'), px = ([u, v]) => [u * S, (1 - v) * S];
-  x.fillStyle = body; x.fillRect(0, 0, S, S);
-  const [gx, gy] = px(C), grd = x.createRadialGradient(gx, gy, 10, gx, gy, S * 0.6);
-  grd.addColorStop(0, 'rgba(255,255,255,.10)'); grd.addColorStop(1, 'rgba(0,0,0,.14)');
-  x.fillStyle = grd; x.fillRect(0, 0, S, S);
-  x.beginPath(); U.forEach((p, i) => (i ? x.lineTo : x.moveTo).apply(x, px(p))); x.closePath();
-  x.strokeStyle = edge; x.lineWidth = 7; x.lineJoin = 'round'; x.stroke();
+  const [gx, gy] = px(C);
+  const glow = mode === 'glow', ink = st.ink;
+  if (glow) {
+    x.fillStyle = '#000'; x.fillRect(0, 0, S, S);
+    if (st.mat === 'warp') x.drawImage(matCanvas('warp', st.body, sides * 31 + fi, true), 0, 0, S, S);
+    if (!st.glow) return cv; // seulement les veines
+  }
+  else {
+    if (st.mat === 'smooth') { x.fillStyle = st.body; x.fillRect(0, 0, S, S); }
+    else { x.imageSmoothingQuality = 'high'; x.drawImage(matCanvas(st.mat, st.body, sides * 31 + fi), 0, 0, S, S); }
+    const poly = (k) => { x.beginPath(); U.forEach((p, i) => { const [a, b] = px(p); (i ? x.lineTo : x.moveTo).call(x, gx + (a - gx) * k, gy + (b - gy) * k); }); x.closePath(); };
+    if (st.mat === 'glass' || st.mat === 'resin') {
+      const glass = st.mat === 'glass', c = hexRgb(st.body), rgb = (v, a) => `rgba(${v.map(Math.round).join(',')},${a})`;
+      const deep = glass ? mix(c, [5, 20, 55], 0.72) : mix(c, [0, 0, 0], 0.55), core = mix(c, [255, 255, 255], glass ? 0.3 : 0.3);
+      const grd = x.createRadialGradient(gx, gy, 4, gx, gy, S * 0.62);
+      grd.addColorStop(0, rgb(core, glass ? 0.5 : 0.75)); grd.addColorStop(0.4, rgb(c, 0)); grd.addColorStop(1, rgb(deep, glass ? 1 : 0.85));
+      x.fillStyle = grd; x.fillRect(0, 0, S, S);
+      if (glass) { poly(0.7); x.strokeStyle = 'rgba(255,255,255,.28)'; x.lineWidth = 2.5; x.stroke(); } // arête vue au travers
+      const sh = x.createLinearGradient(0, 0, S, S); // éclat
+      sh.addColorStop(0.28, 'rgba(255,255,255,0)'); sh.addColorStop(0.36, `rgba(255,255,255,${glass ? 0.3 : 0.14})`); sh.addColorStop(0.44, 'rgba(255,255,255,0)');
+      x.fillStyle = sh; x.fillRect(0, 0, S, S);
+      // transparence : plus forte au centre de la face, presque opaque vers les bords ; arêtes et chiffres restent pleins (dessinés après)
+      const al = x.createRadialGradient(gx, gy, 4, gx, gy, S * 0.6);
+      al.addColorStop(0, `rgba(0,0,0,${glass ? 0.5 : 0.66})`); al.addColorStop(1, `rgba(0,0,0,${glass ? 0.88 : 0.94})`);
+      x.globalCompositeOperation = 'destination-in'; x.fillStyle = al; x.fillRect(0, 0, S, S);
+      x.globalCompositeOperation = 'source-over';
+    } else {
+      const grd = x.createRadialGradient(gx, gy, 10, gx, gy, S * 0.6);
+      grd.addColorStop(0, 'rgba(255,255,255,.10)'); grd.addColorStop(1, 'rgba(0,0,0,.14)');
+      x.fillStyle = grd; x.fillRect(0, 0, S, S);
+    }
+    poly(1);
+    x.strokeStyle = st.edge; x.lineWidth = 7; x.lineJoin = 'round'; x.stroke();
+  }
   // rayon du cercle inscrit (en pixels) : donne la taille des chiffres
   const P = U.map(px);
   const inr = Math.min(...P.map((a, i) => { const b = P[(i + 1) % P.length], dx = b[0] - a[0], dy = b[1] - a[1]; return Math.abs((gx - a[0]) * dy - (gy - a[1]) * dx) / Math.hypot(dx, dy); }));
@@ -188,28 +342,48 @@ function faceTexture(sides, body, ink, edge, U, C, marks, aniso) {
       const g = inr * 0.52, r = inr * 0.17;
       const L = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
         5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] }[m.pips];
-      x.fillStyle = m.pips === 1 ? '#8c1c1c' : ink;
-      for (const [a, b] of L) { x.beginPath(); x.arc(lx + a * g, ly + b * g, m.pips === 1 ? r * 1.5 : r, 0, 7); x.fill(); }
+      x.fillStyle = m.pips === 1 && st.classic && !glow ? '#8c1c1c' : ink;
+      const ring = !glow && (st.mat === 'glass' || st.mat === 'resin');
+      if (ring) { x.strokeStyle = lum(hexRgb(st.ink)) > 0.5 ? 'rgba(20,10,5,.7)' : 'rgba(255,250,240,.7)'; x.lineWidth = Math.max(3, r * 0.35); }
+      for (const [a, b] of L) { x.beginPath(); x.arc(lx + a * g, ly + b * g, m.pips === 1 ? r * 1.5 : r, 0, 7); if (ring) x.stroke(); x.fill(); }
       continue;
     }
     const fs = sides === 10 ? (m.text.length > 1 ? 54 : 70) : inr * (m.text.length > 1 ? 0.95 : 1.15) * m.scale;
     x.save(); x.translate(lx, ly);
     if (m.toward) { const [tx, ty] = px(m.toward); x.rotate(Math.atan2(tx - lx, -(ty - ly))); }
     x.font = `900 ${Math.round(fs)}px Cinzel, Georgia, serif`;
+    if (!glow && (st.mat === 'glass' || st.mat === 'resin')) {
+      x.strokeStyle = lum(hexRgb(st.ink)) > 0.5 ? 'rgba(20,10,5,.7)' : 'rgba(255,250,240,.7)';
+      x.lineWidth = Math.max(3, fs * 0.09); x.lineJoin = 'round'; x.strokeText(m.text, 0, fs * 0.04);
+    }
     x.fillText(m.text, 0, fs * 0.04);
     if (m.under && sides === 10) { x.beginPath(); x.arc(fs * 0.42, fs * 0.3, fs * 0.08, 0, 7); x.fill(); } // « 6. » et « 9. »
     else if (m.under) x.fillRect(-fs * 0.22, fs * 0.46, fs * 0.44, Math.max(4, fs * 0.08));
     x.restore();
   }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = aniso;
-  return tex;
+  return cv;
 }
 
 // ---------- Scène (créée au premier lancer) ----------
 let renderer, scene, camera, sun, floor, layer, hint, shown = [];
 let bounds = { x: 5, zMin: -5, zMax: 5 };
 const draw = () => renderer.render(scene, camera);
+
+// Scène éclairée (reflets d'une pièce, lumière chaude d'en haut), pour le lancer et pour l'aperçu
+function stage(r) {
+  r.toneMapping = THREE.ACESFilmicToneMapping;
+  r.toneMappingExposure = 1.05;
+  const sc = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(r);
+  sc.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  pmrem.dispose();
+  sc.environmentIntensity = 0.55;
+  sc.add(new THREE.HemisphereLight(0xfff0d8, 0x2a160e, 0.8));
+  const sn = new THREE.DirectionalLight(0xffe2b8, 2.4);
+  sn.position.set(-6, 20, 7);
+  sc.add(sn);
+  return { scene: sc, sun: sn };
+}
 
 function setup() {
   if (renderer) return;
@@ -225,21 +399,12 @@ function setup() {
   renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
   layer.prepend(renderer.domElement);
-  scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.55;
-  scene.add(new THREE.HemisphereLight(0xfff0d8, 0x2a160e, 0.8));
-  sun = new THREE.DirectionalLight(0xffe2b8, 2.4);
-  sun.position.set(-6, 20, 7);
+  ({ scene, sun } = stage(renderer));
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 50 });
   sun.shadow.bias = -0.0008;
-  scene.add(sun);
   floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.ShadowMaterial({ opacity: 0.45 }));
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
   scene.add(floor);
@@ -523,7 +688,8 @@ function fly(meshes, types, values, els) {
 // Rend une promesse résolue à la fin.
 let busy = false;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-export async function roll(dice, slots) {
+// look : l'apparence des dés (c.dice3d du personnage ; Classique sinon).
+export async function roll(dice, slots, look) {
   if (busy || !canRoll(dice)) throw new Error('dice3d: lancer impossible');
   busy = true;
   try {
@@ -533,7 +699,7 @@ export async function roll(dice, slots) {
     layer.classList.remove('out', 'fly');
     if (!layer.open) layer.showModal();
     layout();
-    const types = dice.map((d) => dieType(d.tens ? 'tens' : d.sides));
+    const types = dice.map((d) => dieType(d.tens ? 'tens' : d.sides, look));
     const values = dice.map((d, i) => (types[i].zero ? (+d.value || 0) % 10 : +d.value));
     const sim = throwDice(types);
     shown.forEach((m) => scene.remove(m));
@@ -559,4 +725,45 @@ export async function roll(dice, slots) {
   } finally {
     busy = false;
   }
+}
+
+// ---------- Aperçu (Mes dés) : quelques dés qui tournent sur eux-mêmes ----------
+// canvas : où dessiner ; rend { set(look), stop() }.
+export async function preview(canvas, look) {
+  await load();
+  const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  r.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const { scene: sc } = stage(r);
+  const keys = [6, 'tens', 10, 20], cam = new THREE.PerspectiveCamera(30, 1, 0.5, 100);
+  const meshes = keys.map((k, i) => {
+    const m = new THREE.Mesh(dieShape(k).g, dieType(k, look).mats);
+    m.position.set((i - (keys.length - 1) / 2) * 2.9, 0, 0);
+    m.rotation.set(0.5 + i, i * 1.7, 0.3);
+    sc.add(m);
+    return m;
+  });
+  let run = true, last = 0;
+  const size = () => {
+    const w = canvas.clientWidth || 300, h = canvas.clientHeight || 120;
+    r.setSize(w, h, false);
+    cam.aspect = w / h;
+    // tous les dés dans le cadre, quelle que soit la largeur
+    const fit = Math.max(3.2 / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2))), 12.6 / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect));
+    cam.position.set(0, fit * 0.42, fit);
+    cam.lookAt(0, 0, 0);
+    cam.updateProjectionMatrix();
+  };
+  size();
+  const tick = (now) => {
+    if (!run) return;
+    if (!canvas.isConnected) { stop(); return; }
+    const dt = last ? Math.min(0.05, (now - last) / 1000) : 0; last = now;
+    meshes.forEach((m, i) => { m.rotation.y += dt * (0.5 + i * 0.12); m.rotation.x += dt * (0.25 - i * 0.04); });
+    if (canvas.clientWidth && Math.abs(canvas.clientWidth - r.domElement.width / r.getPixelRatio()) > 1) size();
+    r.render(sc, cam);
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  const stop = () => { if (!run) return; run = false; sc.environment?.dispose(); r.dispose(); r.forceContextLoss(); };
+  return { set: (l) => meshes.forEach((m, i) => { m.material = dieType(keys[i], l).mats; }), stop };
 }

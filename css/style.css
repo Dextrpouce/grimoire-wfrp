@@ -992,3 +992,15 @@ textarea.pz-text { flex: 1; resize: none; }
   .topbar .lvl-toggle { padding: 8px 10px; }
   .who { gap: 8px; }
 }
+
+/* ---------- Mes dés : apparence des dés 3D du personnage ---------- */
+.d3-preview { display: block; width: 100%; height: 130px; margin: 4px 0 6px; border-radius: 12px; background: radial-gradient(ellipse at 50% 70%, rgba(60, 40, 22, .14), transparent 70%); }
+.d3-sets { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; }
+.d3-set { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.d3-set i { width: 16px; height: 16px; border-radius: 5px; flex: none; box-shadow: 0 0 0 1px rgba(0, 0, 0, .25); }
+.d3-set.on { border-color: var(--gold); background: rgba(184, 137, 47, .16); font-weight: 700; }
+.d3-opts { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin-bottom: 8px; }
+.d3-opts[hidden] { display: none; }
+.d3-opts .field { flex: 1 1 160px; margin: 0; }
+.d3-color { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.d3-color input { width: 44px; height: 34px; padding: 2px; border-radius: 8px; cursor: pointer; }
