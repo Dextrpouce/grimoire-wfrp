@@ -7,6 +7,7 @@ import { applyJournalOp } from './journal-ops.js';
 import * as pen from './pen.js';
 import * as snd from './sound.js';
 import * as D3 from './dice3d.js';
+import { levelUp } from './levelup.js';
 import { group, uid as gid, toSC, fmtMoney } from './group.js';
 
 // ================= Utilitaires =================
@@ -305,6 +306,7 @@ function spend(c, cost, label, undo) {
   if (cost > avail(c)) { toast(`Il te manque ${cost - avail(c)} XP`); return false; }
   c.xp.spent = (+c.xp.spent || 0) + cost;
   c.xpLog.unshift({ id: R.uid(), date: Date.now(), kind: 'spend', amount: cost, label, undo });
+  levelUp(label, undo); // effet « level up » à chaque augmentation
   return true;
 }
 
