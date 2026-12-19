@@ -19,6 +19,8 @@ export function entryOf(c, who) {
   return {
     cid: c.id, name: c.name || 'Sans nom', who: who || '',
     xp: n(c.xp?.total), sc: toSC(c.money), got: got.length, tiers,
+    // Trophées obtenus : { id: date } (0 = déjà obtenu à l'arrivée des trophées), pour les comparer entre joueurs
+    ids: Object.fromEntries(got.map((t) => [t.id, tr.got[t.id].old ? 0 : n(tr.got[t.id].at)])),
     stats: pick(tr.stats), lastAt: { ...(tr.stats?.lastAt || {}) }, bestSLAt: n(tr.stats?.bestSLAt), since: n(tr.since),
     days,
   };
@@ -75,6 +77,17 @@ export function sessionAwards(board, day) {
     return { a, best, who, text: a.unit ? a.unit(best) : String(best) };
   }).filter((x) => x.who.length);
 }
+// Classement complet d'une séance pour une distinction (tous ceux qui ont joué ce jour-là)
+export function awardRanking(board, day, id) {
+  const a = AWARDS.find((x) => x.id === id);
+  if (!a) return { a: null, list: [] };
+  const here = entries(board).filter((e) => e.days?.[day] && n(e.days[day].rolls) + n(e.days[day].downed) > 0);
+  const list = here.map((e) => ({ e, v: a.val(e.days[day]), d: e.days[day] }))
+    .sort((x, y) => y.v - x.v || x.e.name.localeCompare(y.e.name, 'fr') || x.e.cid.localeCompare(y.e.cid));
+  let rank = 0; let prev = null;
+  list.forEach((x, i) => { if (x.v !== prev) { rank = i + 1; prev = x.v; } x.rank = x.v > 0 ? rank : null; x.text = x.v > 0 ? (a.unit ? a.unit(x.v) : String(x.v)) : '—'; });
+  return { a, list };
+}
 // Toutes les distinctions d'un personnage : { id: nombre }
 export function awardsOf(board, cid) {
   const out = {};
@@ -84,31 +97,42 @@ export function awardsOf(board, cid) {
 const awardCount = (board, cid) => Object.values(awardsOf(board, cid)).reduce((t, v) => t + v, 0);
 
 // ---------- Trophées tournants : un seul détenteur à la fois ----------
-// last : le dernier à l'avoir fait ; best : le meilleur (égalité : le premier arrivé, ou l'ordre des noms)
+// Au meilleur du groupe. Égalité : le premier à avoir atteint ce nombre le garde (il faut le dépasser pour le prendre).
+// lastAt[k] = moment du dernier ajout, donc celui où le compteur a atteint sa valeur actuelle.
+const most = (k, label) => ({ best: (e) => n(e.stats?.[k]), at: (e) => n(e.lastAt?.[k]) || Infinity, fmt: (v) => `${v} ${label}` });
 export const ROTATING = [
-  { id: 'chat', ico: '🐈‍⬛', name: 'Le Chat noir', desc: 'À qui a fait la dernière maladresse.', last: 'fumble' },
-  { id: 'trefle', ico: '🍀', name: 'Le Trèfle de Ranald', desc: 'À qui a fait la dernière réussite critique.', last: 'crit' },
-  { id: 'pelle', ico: '⚰️', name: 'La Pelle de Morr', desc: 'À qui est tombé à 0 Blessure en dernier.', last: 'downed' },
-  { id: 'baton', ico: '⚡', name: 'Le Bâton foudroyé', desc: 'À qui a tiré le dernier incident majeur.', last: 'major' },
+  { id: 'chat', ico: '🐈‍⬛', name: 'Le Chat noir', desc: 'À qui a fait le plus de maladresses. Il faut le dépasser pour le prendre.', ...most('fumble', 'maladresse(s)') },
+  { id: 'trefle', ico: '🍀', name: 'Le Trèfle de Ranald', desc: 'À qui a fait le plus de réussites critiques. Il faut le dépasser pour le prendre.', ...most('crit', 'critique(s)') },
+  { id: 'pelle', ico: '⚰️', name: 'La Pelle de Morr', desc: 'À qui est tombé le plus souvent à 0 Blessure. Il faut le dépasser pour la prendre.', ...most('downed', 'fois à 0') },
+  { id: 'baton', ico: '⚡', name: 'Le Bâton foudroyé', desc: 'À qui a tiré le plus d’incidents majeurs. Il faut le dépasser pour le prendre.', ...most('major', 'incident(s)') },
   { id: 'couronne', ico: '🎯', name: 'La Couronne du tireur', desc: 'Au record de DR du groupe. Il faut le battre pour la prendre.', best: (e) => n(e.stats?.bestSL), at: (e) => n(e.bestSLAt) || Infinity, fmt: (v) => `+${v} DR` },
   { id: 'bourse', ico: '💰', name: 'La Bourse d’or', desc: 'Au plus riche du groupe (argent sur soi).', best: (e) => n(e.sc), fmt: (v) => `${Math.floor(v / 240)} CO` },
   { id: 'laurier', ico: '🌿', name: 'Le Laurier de Sigmar', desc: 'À qui a gagné le plus d’XP.', best: (e) => n(e.xp), fmt: (v) => `${v} XP` },
   { id: 'coupe', ico: '🏆', name: 'La Grande Coupe', desc: 'À qui a le plus de trophées.', best: (e) => n(e.got) + n(e.tiers?.gold) / 100, fmt: (v) => `${Math.floor(v)} trophées` },
 ];
 
+// Classement complet d'un trophée tournant : le premier le détient. at = moment où la valeur a été atteinte (si connu)
+export function rotRanking(board, id) {
+  const r = ROTATING.find((x) => x.id === id);
+  if (!r) return [];
+  const when = (e) => (r.at ? r.at(e) : Infinity);
+  const list = entries(board).filter((e) => r.best(e) > 0).sort((a, b) => {
+    const d = when(a) - when(b);
+    return r.best(b) - r.best(a) || (Number.isNaN(d) ? 0 : d) || a.name.localeCompare(b.name, 'fr') || a.cid.localeCompare(b.cid);
+  });
+  let rank = 0; let prev = null;
+  return list.map((e, i) => {
+    const v = r.best(e);
+    if (v !== prev) { rank = i + 1; prev = v; }
+    const at = when(e);
+    return { e, v, rank, text: r.fmt(v), at: Number.isFinite(at) ? at : 0 };
+  });
+}
 export function holders(board) {
-  const list = entries(board);
   const out = {};
   for (const r of ROTATING) {
-    let h = null;
-    if (r.last) {
-      const c = list.filter((e) => n(e.lastAt?.[r.last])).sort((a, b) => n(b.lastAt[r.last]) - n(a.lastAt[r.last]) || a.cid.localeCompare(b.cid))[0];
-      if (c) h = { e: c, at: n(c.lastAt[r.last]) };
-    } else {
-      const c = list.filter((e) => r.best(e) > 0).sort((a, b) => r.best(b) - r.best(a) || (r.at ? r.at(a) - r.at(b) : 0) || a.name.localeCompare(b.name, 'fr') || a.cid.localeCompare(b.cid))[0];
-      if (c) h = { e: c, v: r.best(c), text: r.fmt(r.best(c)) };
-    }
-    if (h) out[r.id] = h;
+    const top = rotRanking(board, r.id)[0];
+    if (top) out[r.id] = top;
   }
   return out;
 }

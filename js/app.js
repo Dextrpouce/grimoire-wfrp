@@ -138,6 +138,139 @@ function sessionLabel(j, day) {
 }
 
 const RANK_MEDALS = ['🥇', '🥈', '🥉'];
+// Personnages de l'arène, le mien d'abord, puis par nombre de trophées
+const arenaPlayers = (c, board) => Object.values(board).sort((a, b) => (b.cid === c.id) - (a.cid === c.id) || (+b.got || 0) - (+a.got || 0) || a.name.localeCompare(b.name, 'fr') || a.cid.localeCompare(b.cid));
+const hasT = (e, id) => !!e.ids && id in e.ids;
+const shortName = (s) => { const t = String(s || '?').trim(); return t.length > 7 ? `${t.slice(0, 6)}…` : t; };
+
+// Tableau : une ligne par trophée, une colonne par personnage
+function compareHtml(c, board) {
+  const players = arenaPlayers(c, board);
+  if (!players.length) return '<p class="empty">Personne pour l’instant.</p>';
+  const old = players.filter((e) => !e.ids);
+  const known = players.filter((e) => e.ids);
+  const anyone = (t) => known.some((e) => hasT(e, t.id));
+  const rows = T.TROPHIES.filter((t) => (!t.magic || anyone(t) || known.some((e) => e.cid === c.id && T.visible(c, t)) || R.isCaster(c)))
+    .filter((t) => ui.arenaCmp === 'all' || (ui.arenaCmp === 'diff' ? anyone(t) && !known.every((e) => hasT(e, t.id)) : ui.arenaCmp === 'mine' ? !hasT(known.find((e) => e.cid === c.id) || {}, t.id) && anyone(t) : true));
+  const fchip = (k, l) => `<button class="chip ${ui.arenaCmp === k ? 'on' : ''}" data-act="arenaCmp" data-k="${k}">${l}</button>`;
+  const cell = (e, t) => {
+    if (!e.ids) return '<td class="cmp-c">?</td>';
+    return hasT(e, t.id) ? `<td class="cmp-c on" title="${esc(e.name)}">${T.medal(t, false, 'xs')}</td>` : '<td class="cmp-c">·</td>';
+  };
+  const cats = T.CATS.map(([k, label]) => {
+    const list = rows.filter((t) => t.cat === k);
+    if (!list.length) return '';
+    return `<tr class="cmp-cat"><td colspan="${players.length + 1}">${label}</td></tr>
+      ${list.map((t) => { const hidden = t.secret && !anyone(t); return `<tr><td class="cmp-t" data-act="arenaTro" data-id="${t.id}" role="button"><b>${hidden ? '???' : esc(t.name)}</b><span class="small muted">${T.TIERS[t.tier]}</span></td>${players.map((e) => cell(e, t)).join('')}</tr>`; }).join('')}`;
+  }).join('');
+  return `<div class="ar-chips" style="margin:0 0 8px">${fchip('all', 'Tous')}${fchip('diff', 'Différences')}${fchip('mine', 'Ce qui me manque')}</div>
+    <div class="cmp-wrap"><table class="cmp">
+      <tr class="cmp-head"><th></th>${players.map((e) => `<th class="${e.cid === c.id ? 'me' : ''}"><button class="cmp-p" data-act="arenaPlayer" data-id="${esc(e.cid)}"><span class="crest">${esc((e.name || '?').trim().charAt(0).toUpperCase())}</span><span>${esc(shortName(e.name))}</span><b>${e.ids ? +e.got || 0 : '?'}</b></button></th>`).join('')}</tr>
+      ${cats || `<tr><td colspan="${players.length + 1}" class="empty">${ui.arenaCmp === 'mine' ? 'Tu as tout ce que les autres ont !' : 'Rien à montrer.'}</td></tr>`}
+    </table></div>
+    ${old.length ? `<p class="small muted" style="margin:6px 0 0">? : ${old.map((e) => esc(e.name)).join(', ')} doit ouvrir la nouvelle version de l’appli pour envoyer ses trophées.</p>` : ''}
+    <p class="small muted" style="margin:6px 0 0">Touche un joueur pour voir sa vitrine, un trophée pour savoir qui l’a et depuis quand.</p>`;
+}
+
+// Classement complet d'un trophée tournant : qui le détient, qui le talonne, et l'écart
+function arenaRotDialog(c, id) {
+  const r = AR.ROTATING.find((x) => x.id === id); if (!r) return;
+  const board = arenaBoard(c, group.state);
+  const list = AR.rotRanking(board, id);
+  const others = Object.values(board).filter((e) => !list.some((x) => x.e.cid === e.cid));
+  const top = list[0];
+  openDialog({
+    title: r.name,
+    body: `<div class="tro-detail">${T.medal({ tier: top ? 'gold' : '', ico: r.ico }, !top, 'big')}
+      <div class="tro-cat" style="margin:0">Trophée tournant</div><p>${esc(r.desc)}</p></div>
+      ${top ? `<p class="small" style="text-align:center;margin:0 0 6px">Détenu par <b>${esc(top.e.name)}</b>${list[1] ? ` · ${list[1].v === top.v ? `<b>${esc(list[1].e.name)}</b> est à égalité : il lui faut un de plus pour le prendre` : `${esc(list[1].e.name)} est à ${esc(r.fmt(top.v - list[1].v))} derrière`}` : ''}</p>` : ''}
+      ${list.map((x, i) => `<div class="ar-row rank${x.e.cid === c.id ? ' me' : ''}"><span class="ar-rank">${i === 0 ? '🏆' : RANK_MEDALS[i] || i + 1}</span>
+        <span class="ar-main"><b>${esc(x.e.name)}</b>${x.at ? `<span class="small muted">atteint le ${fmtWhen(x.at)}</span>` : ''}</span>
+        <span class="ar-who"><b>${esc(x.text)}</b></span></div>`).join('') || '<p class="empty">Personne pour l’instant.</p>'}
+      ${others.length ? `<p class="small muted">Pas encore : ${others.map((e) => esc(e.name)).join(', ')}</p>` : ''}
+      ${!r.at ? '' : '<p class="small muted">En cas d’égalité, le premier à avoir atteint ce nombre garde le trophée.</p>'}`,
+    actions: [closeBtn],
+  });
+}
+
+// Classement d'une distinction pour une séance, et les chiffres de chacun ce soir-là
+function arenaAwardDialog(c, id, day) {
+  const board = arenaBoard(c, group.state);
+  const { a, list } = AR.awardRanking(board, day, id); if (!a) return;
+  const cols = [['Tests', 'rolls'], ['Réussites', 'ok'], ['🍀', 'crit'], ['💀', 'fumble'], ['⚔️', 'hits'], ['🔮', 'casts'], ['🪙', 'luckSave'], ['🩸', 'downed'], ['DR', 'bestSL']]
+    .filter(([, k]) => list.some((x) => +x.d[k]));
+  openDialog({
+    title: a.name,
+    body: `<div class="tro-detail">${T.medal({ tier: 'silver', ico: a.ico }, false, 'big')}
+      <div class="tro-cat" style="margin:0">${esc(sessionLabel(group.state, day))}${day === T.sessionDay() ? ' · en cours' : ''}</div>
+      <p>Pour ${esc(a.desc)}.</p></div>
+      ${list.map((x) => `<div class="ar-row rank${x.e.cid === c.id ? ' me' : ''}"><span class="ar-rank">${x.rank === 1 ? '🎖️' : x.rank ? RANK_MEDALS[x.rank - 1] || x.rank : '·'}</span>
+        <span class="ar-main"><b>${esc(x.e.name)}</b></span><span class="ar-who"><b>${esc(x.text)}</b></span></div>`).join('')}
+      ${cols.length ? `<h3>Les chiffres de la séance</h3><div class="cmp-wrap"><table class="ar-table small"><tr class="muted"><th></th>${cols.map(([l]) => `<th>${l}</th>`).join('')}</tr>
+        ${list.map((x) => `<tr class="${x.e.cid === c.id ? 'me' : ''}"><td>${esc(x.e.name)}</td>${cols.map(([, k]) => `<td>${k === 'bestSL' ? (x.d[k] ? `+${x.d[k]}` : '—') : +x.d[k] || 0}</td>`).join('')}</tr>`).join('')}</table></div>` : ''}`,
+    actions: [closeBtn],
+  });
+}
+
+const dateLong = (t) => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+// Qui a ce trophée, et depuis quand
+function arenaTrophyDialog(c, id) {
+  const t = T.byId(id); if (!t) return;
+  const board = arenaBoard(c, group.state);
+  const players = arenaPlayers(c, board).filter((e) => e.ids);
+  const own = players.filter((e) => hasT(e, id)).sort((a, b) => (a.ids[id] || 0) - (b.ids[id] || 0));
+  const hidden = t.secret && !own.length;
+  openDialog({
+    title: hidden ? 'Trophée secret' : t.name,
+    body: `<div class="tro-detail">${T.medal(t, !own.length, 'big')}
+      <div class="tro-cat" style="margin:0">${T.TIERS[t.tier]}${t.secret ? ' · secret' : ''}</div>
+      <p>${hidden ? `<i>${esc(t.hint || '')}</i>` : esc(t.desc)}</p></div>
+      <h3>Obtenu par ${own.length} / ${players.length}</h3>
+      ${own.map((e, i) => `<div class="ar-row${e.cid === c.id ? ' me' : ''}"><span class="ar-rank">${i === 0 && e.ids[id] ? '🥇' : '✓'}</span><span class="ar-main"><b>${esc(e.name)}</b></span><span class="ar-who small">${e.ids[id] ? dateLong(e.ids[id]) : 'avant les trophées'}</span></div>`).join('') || '<p class="empty">Personne ne l’a encore.</p>'}
+      ${players.filter((e) => !hasT(e, id)).length ? `<p class="small muted">Pas encore : ${players.filter((e) => !hasT(e, id)).map((e) => esc(e.name)).join(', ')}</p>` : ''}`,
+    actions: [closeBtn],
+  });
+}
+
+// Vitrine d'un autre personnage, comparée à la mienne
+function arenaPlayerDialog(c, cid) {
+  const board = arenaBoard(c, group.state);
+  const e = board[cid]; if (!e) return;
+  if (e.cid === c.id) { trophiesDialog(c); return; }
+  const mine = board[c.id] || { ids: {} };
+  const ids = e.ids || {};
+  const list = T.TROPHIES.filter((t) => !t.magic || hasT(e, t.id) || hasT(mine, t.id) || R.isCaster(c));
+  const both = list.filter((t) => hasT(e, t.id) && hasT(mine, t.id)).length;
+  const onlyHim = list.filter((t) => hasT(e, t.id) && !hasT(mine, t.id)).length;
+  const onlyMe = list.filter((t) => !hasT(e, t.id) && hasT(mine, t.id)).length;
+  const st = e.stats || {};
+  openDialog({
+    title: `Trophées de ${e.name}`,
+    body: `<p class="small muted" style="margin-top:0">${e.who && e.who !== e.name ? `Joué par ${esc(e.who)} · ` : ''}${+e.got || 0} trophées : ${+e.tiers?.bronze || 0} bronze, ${+e.tiers?.silver || 0} argent, ${+e.tiers?.gold || 0} or</p>
+      <div class="tro-stats" style="grid-template-columns:repeat(3,1fr)">
+        <div class="stat"><div class="sk">En commun</div><div class="sv">${both}</div></div>
+        <div class="stat"><div class="sk">Que ${esc(shortName(e.name))}</div><div class="sv">${onlyHim}</div></div>
+        <div class="stat"><div class="sk">Que toi</div><div class="sv">${onlyMe}</div></div>
+      </div>
+      ${!e.ids ? '<p class="small">Ce personnage doit ouvrir la nouvelle version de l’appli pour envoyer la liste de ses trophées.</p>' : ''}
+      ${T.CATS.map(([k, label]) => {
+        const items = list.filter((t) => t.cat === k);
+        if (!items.length) return '';
+        return `<div class="tro-cat">${label} <span class="small">${items.filter((t) => hasT(e, t.id)).length}/${items.length}</span></div>
+          <div class="tro-grid">${items.map((t) => { const on = hasT(e, t.id); const me = hasT(mine, t.id);
+            return `<button type="button" class="tro-cell ${on ? '' : 'locked'}" data-act="arenaTro" data-id="${t.id}">${T.medal(t, !on)}
+              <span class="tro-n">${t.secret && !on && !me ? '???' : esc(t.name)}</span>
+              <span class="cmp-me ${me ? 'on' : ''}">${on && me ? '✓ toi aussi' : me ? '✓ toi seul' : on ? 'pas toi' : ''}</span></button>`; }).join('')}</div>`;
+      }).join('')}
+      <h3>Statistiques</h3>
+      <div class="tro-stats">
+        ${[['Tests lancés', +st.rolls || 0], ['Réussites', st.rolls ? `${Math.round(((+st.ok || 0) / st.rolls) * 100)} %` : '—'], ['Meilleurs DR', st.bestSL ? `+${st.bestSL}` : '—'], ['Critiques', +st.crit || 0], ['Maladresses', +st.fumble || 0], ['Attaques réussies', +st.hits || 0], ['Sorts lancés', +st.casts || 0]]
+          .map(([k, v]) => `<div class="stat"><div class="sk">${k}</div><div class="sv">${v}</div></div>`).join('')}
+      </div>`,
+    actions: [closeBtn],
+    onOpen: (f) => f.querySelectorAll('[data-act=arenaTro]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); arenaTrophyDialog(c, b.dataset.id); })),
+  });
+}
 function arenaCard(c) {
   const gs = group.state;
   const board = arenaBoard(c, gs);
@@ -150,10 +283,12 @@ function arenaCard(c) {
     const h = AR.holders(board);
     body = AR.ROTATING.map((r) => {
       const x = h[r.id];
-      return `<div class="ar-row${x ? me(x.e) : ''}">${T.medal({ tier: x ? 'gold' : '', ico: r.ico }, !x)}
+      return `<div class="ar-row tap${x ? me(x.e) : ''}" data-act="arenaRot" data-id="${r.id}" role="button">${T.medal({ tier: x ? 'gold' : '', ico: r.ico }, !x)}
         <span class="ar-main"><b>${esc(r.name)}</b><span class="small muted">${esc(r.desc)}</span></span>
-        <span class="ar-who">${x ? `${who(x.e)}${x.text ? `<span class="small">${esc(x.text)}</span>` : x.at ? `<span class="small muted">${fmtWhen(x.at)}</span>` : ''}` : '<span class="small muted">Personne</span>'}</span></div>`;
+        <span class="ar-who">${x ? `${who(x.e)}<span class="small">${esc(x.text)}</span>` : '<span class="small muted">Personne</span>'}</span><span class="ar-go">›</span></div>`;
     }).join('');
+  } else if (ui.arena === 'cmp') {
+    body = compareHtml(c, board);
   } else if (ui.arena === 'ses') {
     const days = AR.sessionDays(board);
     const day = days.includes(ui.arenaDay) ? ui.arenaDay : days[0];
@@ -163,9 +298,9 @@ function arenaCard(c) {
       const here = Object.values(board).filter((e) => e.days?.[day]).sort((a, b) => (+b.days[day].rolls || 0) - (+a.days[day].rolls || 0) || a.name.localeCompare(b.name, 'fr'));
       body = `<div class="field"><select data-act-change="arenaDay">${days.map((d) => `<option value="${d}" ${d === day ? 'selected' : ''}>${esc(sessionLabel(gs, d))}${d === T.sessionDay() ? ' (en cours)' : ''}</option>`).join('')}</select></div>
         ${day === T.sessionDay() ? '<p class="small muted" style="margin:6px 0">Séance en cours : les distinctions peuvent encore changer de main.</p>' : ''}
-        ${aw.map((x) => `<div class="ar-row${x.who.some((e) => e.cid === c.id) ? ' me' : ''}">${T.medal({ tier: 'silver', ico: x.a.ico })}
+        ${aw.map((x) => `<div class="ar-row tap${x.who.some((e) => e.cid === c.id) ? ' me' : ''}" data-act="arenaAward" data-id="${x.a.id}" data-day="${day}" role="button">${T.medal({ tier: 'silver', ico: x.a.ico })}
           <span class="ar-main"><b>${esc(x.a.name)}</b><span class="small muted">${esc(x.a.desc)}</span></span>
-          <span class="ar-who">${x.who.map((e) => `<b>${esc(e.name)}</b>`).join(', ')}<span class="small">${esc(x.text)}</span></span></div>`).join('') || '<p class="empty">Pas encore de distinction pour cette séance.</p>'}
+          <span class="ar-who">${x.who.map((e) => `<b>${esc(e.name)}</b>`).join(', ')}<span class="small">${esc(x.text)}</span></span><span class="ar-go">›</span></div>`).join('') || '<p class="empty">Pas encore de distinction pour cette séance.</p>'}
         ${here.length ? `<table class="ar-table small"><tr class="muted"><th></th><th>Tests</th><th>🍀</th><th>💀</th><th>⚔️</th><th>DR</th></tr>
           ${here.map((e) => { const d = e.days[day]; return `<tr class="${me(e)}"><td>${esc(e.name)}</td><td>${+d.rolls || 0}</td><td>${+d.crit || 0}</td><td>${+d.fumble || 0}</td><td>${+d.hits || 0}</td><td>${d.bestSL ? `+${d.bestSL}` : '—'}</td></tr>`; }).join('')}</table>` : ''}`;
     }
@@ -173,13 +308,13 @@ function arenaCard(c) {
     const { r, list } = AR.ranking(board, ui.arenaRank);
     body = `<div class="field"><select data-act-change="arenaRank">${AR.RANKINGS.map((x) => `<option value="${x.id}" ${x.id === r.id ? 'selected' : ''}>${x.ico} ${esc(x.name)}</option>`).join('')}</select></div>
       ${r.note ? `<p class="small muted" style="margin:6px 0">${esc(r.note)}</p>` : ''}
-      ${list.map((x) => `<div class="ar-row rank${me(x.e)}"><span class="ar-rank">${RANK_MEDALS[x.rank - 1] || x.rank}</span>
+      ${list.map((x) => `<div class="ar-row rank tap${me(x.e)}" data-act="arenaPlayer" data-id="${esc(x.e.cid)}" role="button"><span class="ar-rank">${RANK_MEDALS[x.rank - 1] || x.rank}</span>
         <span class="ar-main">${who(x.e)}</span><span class="ar-who"><b>${esc(x.text)}</b></span>
         ${group.isAdmin && x.e.cid !== c.id ? `<button class="icon-btn" data-act="arenaDel" data-id="${esc(x.e.cid)}" aria-label="Retirer du classement">${icon('x')}</button>` : ''}</div>`).join('') || '<p class="empty">Personne pour l’instant.</p>'}`;
   }
   return `<section class="card">
     <h2>Arène</h2>
-    <div class="ar-chips" style="margin-bottom:8px">${chip('rot', '🏆 Tournants')}${chip('ses', '🌙 Séance')}${chip('rank', '📊 Classements')}</div>
+    <div class="ar-chips" style="margin-bottom:8px">${chip('rot', '🏆 Tournants')}${chip('ses', '🌙 Séance')}${chip('rank', '📊 Classements')}${chip('cmp', '🔍 Comparer')}</div>
     ${body}
     <p class="small muted" style="margin:10px 0 0">${n} personnage${n > 1 ? 's' : ''}. Chacun apparaît ici dès qu’il est ouvert sur un appareil du groupe. Une séance va jusqu’à 6 h du matin.</p>
   </section>`;
@@ -200,7 +335,7 @@ const ui = {
   get levelUp() { return this.mode === 'prog'; },
   set levelUp(v) { this.mode = v ? 'prog' : 'normal'; },
   skillFilter: localStorage.getItem('whfrp4.skillFilter') || 'all',
-  arena: 'rot', arenaRank: 'trophies', arenaDay: '',
+  arena: 'rot', arenaRank: 'trophies', arenaDay: '', arenaCmp: 'all',
 };
 
 const isFree = () => ui.mode === 'libre';
@@ -242,7 +377,7 @@ function setPath(obj, path, value) {
 
 // ================= Dialogues =================
 function openDialog({ title, body, actions = [], onOpen, cls = '' }) {
-  dlg.innerHTML = `<form class="card ${cls}" autocomplete="off"><h2>${esc(title)}</h2>${body}<div class="dlg-actions">${actions.map((a, i) => a === 'spacer'
+  dlg.innerHTML = `<form class="card ${cls}" autocomplete="off"><div class="dlg-body"><h2>${esc(title)}</h2>${body}</div><div class="dlg-actions">${actions.map((a, i) => a === 'spacer'
     ? '<span class="spacer"></span>'
     : `<button type="${a.primary ? 'submit' : 'button'}" class="btn ${a.cls || ''}" data-i="${i}">${a.label}</button>`).join('')}</div></form>`;
   const form = dlg.querySelector('form');
@@ -286,7 +421,7 @@ function loginDialog() {
     const st = { email: '', pw: '', name: '' };
     const draw = (msg = '') => {
       const isNew = mode === 'new';
-      dlg.innerHTML = `<form class="card"><h2>${isNew ? 'Créer un compte' : 'Connexion'}</h2>
+      dlg.innerHTML = `<form class="card"><div class="dlg-body"><h2>${isNew ? 'Créer un compte' : 'Connexion'}</h2>
         <p class="small muted">Le compte sert à retrouver tes personnages sur tous tes appareils et à rejoindre un groupe.</p>
         ${isNew ? '' : `<button type="button" class="btn" id="lg-google" style="width:100%;justify-content:center">Continuer avec Google</button>
         <p class="small muted" style="text-align:center;margin:12px 0 4px">ou avec ton e-mail (iCloud, Gmail, Outlook…)</p>`}
@@ -296,7 +431,7 @@ function loginDialog() {
         ${msg ? `<p class="small" style="color:var(--blood)">${esc(msg)}</p>` : ''}
         <p class="small" style="margin-bottom:0">${isNew
           ? '<a href="#" id="lg-mode">J’ai déjà un compte</a>'
-          : '<a href="#" id="lg-mode">Créer un compte</a> · <a href="#" id="lg-reset">Mot de passe oublié</a>'}</p>
+          : '<a href="#" id="lg-mode">Créer un compte</a> · <a href="#" id="lg-reset">Mot de passe oublié</a>'}</p></div>
         <div class="dlg-actions"><button type="button" class="btn ghost" id="lg-cancel">Annuler</button><button type="submit" class="btn" id="lg-ok">${isNew ? 'Créer le compte' : 'Se connecter'}</button></div></form>`;
       const $ = (id) => dlg.querySelector('#' + id);
       const keep = () => { st.email = $('lg-email').value; st.pw = $('lg-pw').value; if ($('lg-name')) st.name = $('lg-name').value; };
@@ -2700,6 +2835,11 @@ const VIEWS = { fiche: viewFiche, sante: viewSante, sac: viewSac, prog: viewProg
 const A = {
   trophies(el) { trophiesDialog(C(), el?.dataset?.id); },
   arenaTab(el) { ui.arena = el.dataset.k; render(); },
+  arenaCmp(el) { ui.arenaCmp = el.dataset.k; render(); },
+  arenaRot(el) { arenaRotDialog(C(), el.dataset.id); },
+  arenaAward(el) { arenaAwardDialog(C(), el.dataset.id, el.dataset.day); },
+  arenaPlayer(el) { arenaPlayerDialog(C(), el.dataset.id); },
+  arenaTro(el) { arenaTrophyDialog(C(), el.dataset.id); },
   arenaDel(el) {
     const e = group.state.board?.[el.dataset.id];
     if (!e) return;
