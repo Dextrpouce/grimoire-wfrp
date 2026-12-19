@@ -83,6 +83,14 @@ export function applyOp(s, op) {
       return `${x.name} vendu ${fmtMoney(op.m)}`;
     }
     // Règles de la table ou du livre, pour tous les personnages du groupe (choisies par l'administrateur)
+    // Arène : résumé des stats d'un personnage (classements, séances, trophées tournants), sans ligne d'historique
+    case 'board':
+      s.board = s.board && typeof s.board === 'object' ? s.board : {};
+      s.board[op.e.cid] = op.e;
+      return { text: '', changed: true };
+    case 'boardDel':
+      if (s.board) delete s.board[op.cid];
+      return { text: '', changed: true };
     case 'rules':
       s.rules = op.v === 'book' ? 'book' : '';
       return `Règles choisies pour le groupe : ${op.v === 'book' ? 'règles du livre' : 'règles de la table'}`;
@@ -116,7 +124,7 @@ const errText = (e) => (e.code === 'resource-exhausted' ? 'Limite gratuite de Fi
   : e.auth ? 'Non connecté (touche le nuage)'
   : e.message || 'Erreur');
 
-const SAME = { 'j:set': (a, b) => a.sid === b.sid && a.field === b.field, 'j:todoSet': (a, b) => a.sid === b.sid && a.tid === b.tid && a.v.done === undefined && b.v.done === undefined,
+const SAME = { board: (a, b) => a.e.cid === b.e.cid, 'j:set': (a, b) => a.sid === b.sid && a.field === b.field, 'j:todoSet': (a, b) => a.sid === b.sid && a.tid === b.tid && a.v.done === undefined && b.v.done === undefined,
   'j:npcSet': (a, b) => a.nid === b.nid, 'j:placeSet': (a, b) => a.pid === b.pid };
 function mergeable(op) {
   const eq = SAME[op.t]; if (!eq) return null;
@@ -176,7 +184,8 @@ export const group = {
     // qui garde la valeur de départ de la première (pour fusionner avec celle d'un autre joueur)
     const same = mergeable(op);
     if (same) {
-      if (op.t === 'j:set') same.op.value = op.value;
+      if (op.t === 'board') same.op.e = op.e;
+      else if (op.t === 'j:set') same.op.value = op.value;
       else if (op.t === 'j:todoSet') same.op.v = { ...same.op.v, ...op.v };
       else { same.op.v = { ...same.op.v, ...op.v }; same.op.base = { ...op.base, ...same.op.base }; }
       same.op.at = op.at; same.date = Date.now();

@@ -11,9 +11,11 @@ import { CHARS, charValue, corruptionMax, spellLearned, spellKind, careerLevel, 
 import { toSC } from './group.js';
 
 export const TIERS = { bronze: 'Bronze', silver: 'Argent', gold: 'Or' };
-export const CATS = [['des', '🎲 Dés'], ['combat', '⚔️ Combat'], ['magie', '🔮 Magie'], ['progres', '⭐ Progrès'], ['sac', '💰 Sac'], ['journal', '📜 Journal']];
+export const CATS = [['des', '🎲 Dés'], ['seance', '🌙 Séance'], ['combat', '⚔️ Combat'], ['magie', '🔮 Magie'], ['progres', '⭐ Progrès'], ['sac', '💰 Sac'], ['journal', '📜 Journal']];
 
 const st = (k) => (c) => +c.trophies?.stats?.[k] || 0;
+// Compteur de la séance du jour (une partie qui finit après minuit compte pour la veille)
+const ses = (k) => (c) => +c.trophies?.days?.[sessionDay()]?.[k] || 0;
 const learned = (c) => (c.spells || []).filter((s) => spellKind(s) !== 'prayer' && spellLearned(s)).length;
 const jCount = (k, f = () => true) => (c, j) => (j?.[k] || []).filter(f).length;
 const careers = (c) => (c.careerHistory || []).length + (c.career?.name ? 1 : 0);
@@ -31,7 +33,13 @@ export const TROPHIES = [
   { id: 'sl6', cat: 'des', tier: 'silver', ico: '🎯', name: 'Coup de maître', desc: 'Réussir un test avec +6 DR ou plus.', goal: 1, val: st('sl6') },
   { id: 'roll01', cat: 'des', tier: 'silver', ico: '☀️', name: 'Bénédiction de Sigmar', desc: 'Faire 01.', secret: true, hint: 'Le plus petit des jets…', goal: 1, val: st('roll01') },
   { id: 'roll100', cat: 'des', tier: 'silver', ico: '⚰️', name: 'Morr te tend la main', desc: 'Faire 100.', secret: true, hint: 'Le plus grand des jets…', goal: 1, val: st('roll100') },
-  { id: 'cursed', cat: 'des', tier: 'gold', ico: '🐈‍⬛', name: 'Maudit des dieux', desc: 'Faire 3 maladresses le même jour.', secret: true, hint: 'Un bien mauvais jour…', goal: 3, val: (c) => (c.trophies?.stats?.fumbleDay?.day === today() ? +c.trophies.stats.fumbleDay.n || 0 : 0) },
+  { id: 'cursed', cat: 'seance', tier: 'gold', ico: '🐈‍⬛', name: 'Maudit des dieux', desc: 'Faire 3 maladresses dans la même séance.', secret: true, hint: 'Une bien mauvaise soirée…', goal: 3, val: (c) => Math.max(ses('fumble')(c), c.trophies?.stats?.fumbleDay?.day === sessionDay() ? +c.trophies.stats.fumbleDay.n || 0 : 0) },
+  // ---------- Séance : dans une même partie ----------
+  { id: 'hotHand', cat: 'seance', tier: 'gold', ico: '🔥', name: 'Main brûlante', desc: 'Faire 3 réussites critiques dans la même séance.', goal: 3, val: ses('crit') },
+  { id: 'busyNight', cat: 'seance', tier: 'bronze', ico: '🎲', name: 'Soirée chargée', desc: 'Lancer 30 tests dans la même séance.', goal: 30, val: ses('rolls') },
+  { id: 'butcher', cat: 'seance', tier: 'silver', ico: '🪓', name: 'Boucherie', desc: 'Réussir 10 attaques dans la même séance.', goal: 10, val: ses('hits') },
+  { id: 'stormWeaver', cat: 'seance', tier: 'silver', ico: '🌩️', name: 'Tempête des Vents', desc: 'Lancer 6 sorts avec succès dans la même séance.', goal: 6, val: ses('casts'), magic: true },
+  { id: 'twiceDown', cat: 'seance', tier: 'silver', ico: '⚰️', name: 'Increvable', desc: 'Tomber deux fois à 0 Blessure dans la même séance.', secret: true, hint: 'Se relever, encore et encore…', goal: 2, val: ses('downed') },
   // ---------- Combat ----------
   { id: 'firstBlood', cat: 'combat', tier: 'bronze', ico: '🗡️', name: 'Premier sang', desc: 'Réussir une attaque avec une arme.', goal: 1, val: st('hits') },
   { id: 'hits50', cat: 'combat', tier: 'silver', ico: '⚔️', name: 'Lame aguerrie', desc: 'Réussir 50 attaques avec une arme.', goal: 50, val: st('hits') },
@@ -72,12 +80,17 @@ const BY_ID = Object.fromEntries(TROPHIES.map((t) => [t.id, t]));
 // Trophées comptés à partir d'événements : pas de rattrapage possible
 const EVENT = new Set(['crit', 'fumble', 'rolls', 'luckSave', 'sl6', 'roll01', 'roll100', 'hits', 'downed', 'resolve', 'fate', 'casts', 'prayers', 'critCast', 'major']);
 
-function today() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
+// Jour de la séance (AAAA-MM-JJ, comme les dates du journal) : jusqu'à 6 h du matin, c'est encore la veille
+export function sessionDay(t = Date.now()) {
+  const d = new Date(t - 6 * 3600e3);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+const DAYS_KEPT = 60;
 
 function ensure(c) {
   const fresh = !c.trophies;
   c.trophies ||= { since: Date.now(), got: {}, stats: {} };
-  c.trophies.got ||= {}; c.trophies.stats ||= {};
+  c.trophies.got ||= {}; c.trophies.stats ||= {}; c.trophies.days ||= {}; c.trophies.stats.lastAt ||= {};
   return fresh;
 }
 
@@ -94,16 +107,24 @@ export function progress(c, t, j) {
 export function record(c, ev, d = {}) {
   ensure(c);
   const s = c.trophies.stats;
-  const inc = (k, n = 1) => { s[k] = (+s[k] || 0) + n; };
+  const key = sessionDay();
+  const days = c.trophies.days;
+  if (!days[key]) {
+    days[key] = {};
+    Object.keys(days).sort().slice(0, -DAYS_KEPT).forEach((k) => delete days[k]); // garde les 60 dernières séances
+  }
+  const day = days[key];
+  // Total et séance du jour ; lastAt : moment du dernier (pour les trophées tournants)
+  const inc = (k, n = 1) => { s[k] = (+s[k] || 0) + n; day[k] = (+day[k] || 0) + n; if (['crit', 'fumble', 'downed', 'major'].includes(k)) s.lastAt[k] = Date.now(); };
   if (ev === 'roll') {
     const r = d.r;
     inc('rolls');
     if (r.success) inc('ok');
-    if (r.success && r.sl > (+s.bestSL || 0)) s.bestSL = r.sl;
+    if (r.success && r.sl > (+s.bestSL || 0)) { s.bestSL = r.sl; s.bestSLAt = Date.now(); }
+    if (r.success && r.sl > (+day.bestSL || 0)) day.bestSL = r.sl;
     if (r.critical) inc('crit');
     if (r.fumble) {
       inc('fumble');
-      s.fumbleDay = s.fumbleDay?.day === today() ? { day: today(), n: (+s.fumbleDay.n || 0) + 1 } : { day: today(), n: 1 };
     }
     if (r.success && r.sl >= 6) inc('sl6');
     if (r.roll === 1) inc('roll01');
@@ -175,6 +196,8 @@ function chime(tier) {
 
 export const medal = (t, locked = false, cls = '') => `<span class="tro-medal ${locked ? 'locked' : t.tier} ${cls}" aria-hidden="true"><span class="tro-ico">${locked && t.secret ? '?' : t.ico}</span></span>`;
 
+// Annonce libre (trophée tournant, distinction de séance) : { ico, name, desc, tier, kicker }
+export function announceCustom(o) { announce({ ...o, custom: true }); }
 function announce(t) {
   queue.push(t);
   if (!playing) { playing = true; setTimeout(pump, 400); }
@@ -198,10 +221,10 @@ function show(t, more) {
     <div class="tro-card">
       <div class="tro-rays"></div>
       ${medal(t, false, 'big')}
-      <div class="tro-kicker">${t.secret ? 'Trophée secret débloqué' : 'Trophée débloqué'}</div>
+      <div class="tro-kicker">${t.kicker || (t.secret ? 'Trophée secret débloqué' : 'Trophée débloqué')}</div>
       <div class="tro-name"></div>
       <div class="tro-desc"></div>
-      <div class="tro-tier">${TIERS[t.tier]}${more ? ` · encore ${more}` : ''}</div>
+      <div class="tro-tier">${t.badge || TIERS[t.tier]}${more ? ` · encore ${more}` : ''}</div>
     </div>`;
   el.querySelector('.tro-name').textContent = t.name;
   el.querySelector('.tro-desc').textContent = t.desc;

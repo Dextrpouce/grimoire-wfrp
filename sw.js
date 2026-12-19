@@ -1,10 +1,10 @@
 // Service worker : garde l'appli en cache pour qu'elle fonctionne sans internet.
-const VERSION = 'v101';
+const VERSION = 'v102';
 const CACHE = `grimoire-${VERSION}`;
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'js/app.js', 'js/rules.js', 'js/store.js', 'js/cloud.js', 'js/config.js', 'js/group.js',
-  'js/journal-ops.js', 'js/sound.js', 'js/levelup.js', 'js/trophies.js', 'js/media.js', 'js/sketch.js', 'js/pen.js',
+  'js/journal-ops.js', 'js/sound.js', 'js/levelup.js', 'js/trophies.js', 'js/arena.js', 'js/media.js', 'js/sketch.js', 'js/pen.js',
   // Dés 3D (three.js, cannon-es) : chargés à la demande, gardés pour le hors-ligne
   'js/dice3d.js', 'js/vendor/three.module.min.js', 'js/vendor/cannon-es.js', 'js/vendor/RoomEnvironment.js',
   'icons/favicon-64.png', 'icons/icon-192.png', 'icons/icon-512.png', 'img/chaos.webp', 'img/sigmar.webp', 'img/armure.webp',

@@ -9,6 +9,7 @@ import * as snd from './sound.js';
 import * as D3 from './dice3d.js';
 import { levelUp } from './levelup.js';
 import * as T from './trophies.js';
+import * as AR from './arena.js';
 import { group, uid as gid, toSC, fmtMoney } from './group.js';
 
 // ================= Utilitaires =================
@@ -70,8 +71,118 @@ function troSession(j) {
 }
 function trophyCheck(c) {
   if (!c) return false;
-  const j = troJournal(c);
-  return T.check(c, j, troSession(j));
+  const gs = group.current ? group.state : null;
+  const j = gs || c;
+  const changed = T.check(c, j, troSession(j));
+  if (gs) { scheduleBoard(c, gs); arenaCheck(c, gs); }
+  return changed;
+}
+
+// ---------- Arène du groupe : résumé envoyé, trophées tournants, distinctions de séance ----------
+let boardTimer = null;
+let boardFirst = true;
+const playerName = () => group.current?.members?.[cloud.user()?.uid] || store.userEmail || '';
+const boardSame = (a, b) => !!a && !!b && JSON.stringify({ ...a, at: 0 }) === JSON.stringify({ ...b, at: 0 });
+// Au plus un envoi toutes les 15 s pendant qu'on joue (la file du groupe le garde si on est hors ligne)
+function scheduleBoard(c, gs) {
+  if (!c.trophies || boardSame(gs.board?.[c.id], AR.entryOf(c, playerName()))) return;
+  clearTimeout(boardTimer);
+  const id = c.id;
+  boardTimer = setTimeout(() => {
+    const cur = C();
+    if (!cur || cur.id !== id || !group.current) return;
+    const e = AR.entryOf(cur, playerName());
+    if (boardSame(group.state.board?.[id], e)) return;
+    try { group.apply({ t: 'board', e: { ...e, at: Date.now() } }, groupAuthor()); } catch { /* réessayé au prochain changement */ }
+  }, boardFirst ? 2000 : 15000);
+  boardFirst = false;
+}
+// Tableau du groupe, avec ma fiche telle qu'elle est sur cet appareil (pas besoin d'attendre l'envoi)
+const arenaBoard = (c, gs) => ({ ...(gs.board || {}), ...(c?.trophies ? { [c.id]: AR.entryOf(c, playerName()) } : {}) });
+function arenaCheck(c, gs) {
+  const g = group.current;
+  if (!g || !c?.trophies) return;
+  const board = arenaBoard(c, gs);
+  // Trophées tournants : annonce quand il m'arrive, petit message quand on me le prend
+  const now = Object.fromEntries(Object.entries(AR.holders(board)).map(([k, x]) => [k, x.e.cid]));
+  const key = `whfrp4.rot.${g.id}`;
+  let prev = null;
+  try { prev = JSON.parse(localStorage.getItem(key) || 'null'); } catch { prev = null; }
+  if (JSON.stringify(prev) !== JSON.stringify(now)) localStorage.setItem(key, JSON.stringify(now));
+  if (prev) {
+    for (const r of AR.ROTATING) {
+      const was = prev[r.id]; const is = now[r.id];
+      if (is === was) continue;
+      if (is === c.id) T.announceCustom({ ico: r.ico, name: r.name, desc: was && board[was] ? `Repris à ${board[was].name}. ${r.desc}` : r.desc, tier: 'gold', kicker: 'Trophée tournant', badge: 'Trophée tournant' });
+      else if (was === c.id && is && board[is]) toast(`${board[is].name} te prend ${r.name} ${r.ico}`);
+    }
+  }
+  // Distinctions de la séance précédente : annoncées une fois, à la première ouverture après la séance
+  const today = T.sessionDay();
+  const last = AR.sessionDays(board).find((d) => d < today);
+  const akey = `whfrp4.awards.${g.id}.${c.id}`;
+  const seen = localStorage.getItem(akey);
+  if (last && seen !== last) {
+    localStorage.setItem(akey, last);
+    if (seen && seen < last) {
+      AR.sessionAwards(board, last).filter((x) => x.who.some((e) => e.cid === c.id)).slice(0, 4)
+        .forEach((x) => T.announceCustom({ ico: x.a.ico, name: x.a.name, desc: `${sessionLabel(gs, last)} : ${x.a.desc} (${x.text}).`, tier: 'silver', kicker: 'Distinction de séance', badge: 'Séance' }));
+    }
+  }
+}
+// « Séance 12 — Les égouts » si le journal a une séance à cette date, sinon la date
+function sessionLabel(j, day) {
+  const s = (j?.journal || []).filter((x) => x.date === day).sort((a, b) => (+b.n || 0) - (+a.n || 0))[0];
+  const date = new Date(`${day}T12:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  return s ? `Séance ${s.n}${s.title ? ` — ${s.title}` : ''}` : `Séance du ${date}`;
+}
+
+const RANK_MEDALS = ['🥇', '🥈', '🥉'];
+function arenaCard(c) {
+  const gs = group.state;
+  const board = arenaBoard(c, gs);
+  const n = Object.keys(board).length;
+  const chip = (k, l) => `<button class="chip ${ui.arena === k ? 'on' : ''}" data-act="arenaTab" data-k="${k}">${l}</button>`;
+  const me = (e) => (e.cid === c.id ? ' me' : '');
+  const who = (e) => `<b>${esc(e.name)}</b>${e.who && e.who !== e.name ? ` <span class="small muted">(${esc(e.who)})</span>` : ''}`;
+  let body = '';
+  if (ui.arena === 'rot') {
+    const h = AR.holders(board);
+    body = AR.ROTATING.map((r) => {
+      const x = h[r.id];
+      return `<div class="ar-row${x ? me(x.e) : ''}">${T.medal({ tier: x ? 'gold' : '', ico: r.ico }, !x)}
+        <span class="ar-main"><b>${esc(r.name)}</b><span class="small muted">${esc(r.desc)}</span></span>
+        <span class="ar-who">${x ? `${who(x.e)}${x.text ? `<span class="small">${esc(x.text)}</span>` : x.at ? `<span class="small muted">${fmtWhen(x.at)}</span>` : ''}` : '<span class="small muted">Personne</span>'}</span></div>`;
+    }).join('');
+  } else if (ui.arena === 'ses') {
+    const days = AR.sessionDays(board);
+    const day = days.includes(ui.arenaDay) ? ui.arenaDay : days[0];
+    if (!day) body = '<p class="empty">Aucune séance pour l’instant : lancez des dés !</p>';
+    else {
+      const aw = AR.sessionAwards(board, day);
+      const here = Object.values(board).filter((e) => e.days?.[day]).sort((a, b) => (+b.days[day].rolls || 0) - (+a.days[day].rolls || 0) || a.name.localeCompare(b.name, 'fr'));
+      body = `<div class="field"><select data-act-change="arenaDay">${days.map((d) => `<option value="${d}" ${d === day ? 'selected' : ''}>${esc(sessionLabel(gs, d))}${d === T.sessionDay() ? ' (en cours)' : ''}</option>`).join('')}</select></div>
+        ${day === T.sessionDay() ? '<p class="small muted" style="margin:6px 0">Séance en cours : les distinctions peuvent encore changer de main.</p>' : ''}
+        ${aw.map((x) => `<div class="ar-row${x.who.some((e) => e.cid === c.id) ? ' me' : ''}">${T.medal({ tier: 'silver', ico: x.a.ico })}
+          <span class="ar-main"><b>${esc(x.a.name)}</b><span class="small muted">${esc(x.a.desc)}</span></span>
+          <span class="ar-who">${x.who.map((e) => `<b>${esc(e.name)}</b>`).join(', ')}<span class="small">${esc(x.text)}</span></span></div>`).join('') || '<p class="empty">Pas encore de distinction pour cette séance.</p>'}
+        ${here.length ? `<table class="ar-table small"><tr class="muted"><th></th><th>Tests</th><th>🍀</th><th>💀</th><th>⚔️</th><th>DR</th></tr>
+          ${here.map((e) => { const d = e.days[day]; return `<tr class="${me(e)}"><td>${esc(e.name)}</td><td>${+d.rolls || 0}</td><td>${+d.crit || 0}</td><td>${+d.fumble || 0}</td><td>${+d.hits || 0}</td><td>${d.bestSL ? `+${d.bestSL}` : '—'}</td></tr>`; }).join('')}</table>` : ''}`;
+    }
+  } else {
+    const { r, list } = AR.ranking(board, ui.arenaRank);
+    body = `<div class="field"><select data-act-change="arenaRank">${AR.RANKINGS.map((x) => `<option value="${x.id}" ${x.id === r.id ? 'selected' : ''}>${x.ico} ${esc(x.name)}</option>`).join('')}</select></div>
+      ${r.note ? `<p class="small muted" style="margin:6px 0">${esc(r.note)}</p>` : ''}
+      ${list.map((x) => `<div class="ar-row rank${me(x.e)}"><span class="ar-rank">${RANK_MEDALS[x.rank - 1] || x.rank}</span>
+        <span class="ar-main">${who(x.e)}</span><span class="ar-who"><b>${esc(x.text)}</b></span>
+        ${group.isAdmin && x.e.cid !== c.id ? `<button class="icon-btn" data-act="arenaDel" data-id="${esc(x.e.cid)}" aria-label="Retirer du classement">${icon('x')}</button>` : ''}</div>`).join('') || '<p class="empty">Personne pour l’instant.</p>'}`;
+  }
+  return `<section class="card">
+    <h2>Arène</h2>
+    <div class="ar-chips" style="margin-bottom:8px">${chip('rot', '🏆 Tournants')}${chip('ses', '🌙 Séance')}${chip('rank', '📊 Classements')}</div>
+    ${body}
+    <p class="small muted" style="margin:10px 0 0">${n} personnage${n > 1 ? 's' : ''}. Chacun apparaît ici dès qu’il est ouvert sur un appareil du groupe. Une séance va jusqu’à 6 h du matin.</p>
+  </section>`;
 }
 
 function commit(rerender = true) {
@@ -89,6 +200,7 @@ const ui = {
   get levelUp() { return this.mode === 'prog'; },
   set levelUp(v) { this.mode = v ? 'prog' : 'normal'; },
   skillFilter: localStorage.getItem('whfrp4.skillFilter') || 'all',
+  arena: 'rot', arenaRank: 'trophies', arenaDay: '',
 };
 
 const isFree = () => ui.mode === 'libre';
@@ -1070,6 +1182,20 @@ function trophyStats(c) {
   <p class="small muted" style="margin:6px 0 0">Comptés depuis le ${new Date(c.trophies?.since || Date.now()).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}.</p>`;
 }
 
+// Vitrine : ce que le personnage a gagné dans l'arène du groupe
+function arenaPersonal(c) {
+  const board = arenaBoard(c, group.state);
+  const held = Object.entries(AR.holders(board)).filter(([, x]) => x.e.cid === c.id).map(([id]) => AR.ROTATING.find((r) => r.id === id));
+  const aw = AR.awardsOf(board, c.id);
+  const awards = AR.AWARDS.filter((a) => aw[a.id]);
+  return `<div class="tro-cat">🏆 Trophées tournants <span class="small">${held.length}/${AR.ROTATING.length}</span></div>
+    ${held.length ? `<div class="tro-grid">${held.map((r) => `<span class="tro-cell">${T.medal({ tier: 'gold', ico: r.ico })}<span class="tro-n">${esc(r.name)}</span></span>`).join('')}</div>`
+      : '<p class="small muted" style="margin:0">Aucun pour l’instant : ils passent d’un personnage à l’autre (onglet Groupe, Arène).</p>'}
+    <div class="tro-cat">🎖️ Distinctions de séance <span class="small">${Object.values(aw).reduce((t, v) => t + v, 0)}</span></div>
+    ${awards.length ? `<div class="tro-grid">${awards.map((a) => `<span class="tro-cell">${T.medal({ tier: 'silver', ico: a.ico })}<span class="tro-n">${esc(a.name)}${aw[a.id] > 1 ? ` ×${aw[a.id]}` : ''}</span></span>`).join('')}</div>`
+      : '<p class="small muted" style="margin:0">Le meilleur de la table dans chaque domaine, à chaque séance.</p>'}`;
+}
+
 function trophiesDialog(c, focus) {
   const got = c.trophies?.got || {};
   const list = T.TROPHIES.filter((t) => T.visible(c, t));
@@ -1089,6 +1215,7 @@ function trophiesDialog(c, focus) {
               ${!on && !t.secret && t.goal > 1 && pr.v > 0 ? `<span class="tro-mini"><i style="width:${Math.round(pr.pct * 100)}%"></i></span>` : ''}</button>`;
           }).join('')}</div>`;
       }).join('')}
+      ${group.current ? arenaPersonal(c) : ''}
       <h3>Statistiques</h3>${trophyStats(c)}`,
     actions: [closeBtn],
     onOpen: (f) => {
@@ -1536,6 +1663,7 @@ function viewGroupe() {
   return `${banner}
   <div class="grid two">
     <div class="stack">
+      ${arenaCard(C())}
       <section class="card">
         <h2>Caisse du groupe</h2>
         <div class="g-coins">
@@ -2571,6 +2699,15 @@ const VIEWS = { fiche: viewFiche, sante: viewSante, sac: viewSac, prog: viewProg
 // ================= Actions =================
 const A = {
   trophies(el) { trophiesDialog(C(), el?.dataset?.id); },
+  arenaTab(el) { ui.arena = el.dataset.k; render(); },
+  arenaDel(el) {
+    const e = group.state.board?.[el.dataset.id];
+    if (!e) return;
+    confirmDialog('Retirer de l’arène ?', `« ${esc(e.name)} » disparaît des classements, des séances et des trophées tournants. Il reviendra si ce personnage est rouvert sur un appareil du groupe.`, 'Retirer', () => {
+      try { group.apply({ t: 'boardDel', cid: e.cid }, groupAuthor()); } catch (err) { toast(err.message); }
+      render();
+    });
+  },
   ...GROUP_ACTIONS,
   ...JOURNAL_ACTIONS,
   tab(el) { ui.tab = el.dataset.tab; localStorage.setItem('whfrp4.tab', ui.tab); window.scrollTo(0, 0); render(); },
@@ -4495,6 +4632,9 @@ function classPicker(value, inputAttrs = '') {
 }
 
 document.addEventListener('change', (e) => {
+  // Arène : séance ou classement choisi
+  const ac = e.target.dataset?.actChange;
+  if (ac === 'arenaDay' || ac === 'arenaRank') { ui[ac] = e.target.value; render(); return; }
   const sel = e.target.closest?.('[data-classpick]');
   if (!sel) return;
   const input = sel.parentElement.querySelector('input[name=className]');
@@ -4743,6 +4883,8 @@ $app.addEventListener('submit', (e) => {
 
 // Groupe : suivi en direct dès qu'on est connecté ; réaffiche l'onglet à chaque changement venu d'un autre joueur
 group.onChange(() => {
+  // Un autre joueur a pris (ou rendu) un trophée tournant
+  if (C() && group.current) arenaCheck(C(), group.state);
   const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
   if (ui.tab === 'groupe' && !typing && !dlg.open && C()) render();
   if (ui.tab === 'journal' && C()) {
